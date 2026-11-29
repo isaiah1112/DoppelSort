@@ -1,11 +1,12 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import cast
 
 import numpy as np
 
-from .db import _load_db_face_matrix, _read_index_meta_at
 from . import embeddings
+from .db import _load_db_face_matrix, _read_index_meta_at
 from .models import DEFAULT_MATCH_THRESHOLD, MODEL_COSINE_DISTANCE_THRESHOLDS
 
 
@@ -53,9 +54,21 @@ def _sort_match_rows(rows: list[dict[str, object]], sort_by: str) -> list[dict[s
 
     if normalized_sort == "distance":
         # Lower distance is better when ranking by distance.
-        return sorted(rows, key=lambda item: (float(item["_raw_distance"]), -float(item["_raw_similarity"])))
+        return sorted(
+            rows,
+            key=lambda item: (
+                cast(float, item["_raw_distance"]),
+                -cast(float, item["_raw_similarity"]),
+            ),
+        )
 
-    return sorted(rows, key=lambda item: (-float(item["_raw_similarity"]), float(item["_raw_distance"])))
+    return sorted(
+        rows,
+        key=lambda item: (
+            -cast(float, item["_raw_similarity"]),
+            cast(float, item["_raw_distance"]),
+        ),
+    )
 
 
 def match_source_to_db(

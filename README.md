@@ -57,8 +57,18 @@ pre-commit install
 ```
 
 The hooks run Ruff formatting and lint fixes, trim trailing whitespace, and
-validate YAML and TOML files. Record user-facing changes in `CHANGELOG.md` under
-`Unreleased`; released entries use semantic version headings.
+validate YAML and TOML files. Run the same checks and the type checker directly
+with:
+
+```bash
+uv run ruff check .
+uv run ruff format --check .
+uv run mypy src
+```
+
+CI runs these checks before the tests. Pytest enforces a minimum of 85% total
+coverage. Record user-facing changes in `CHANGELOG.md` under `Unreleased`;
+released entries use semantic version headings.
 
 Changes are made on short-lived branches and merged into `main` through pull
 requests after the GitHub Actions checks pass. Dependency changes should update

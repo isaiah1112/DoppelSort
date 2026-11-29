@@ -61,9 +61,7 @@ def _read_schema_version(conn: sqlite3.Connection) -> int:
 
 
 def _migrate_duplicate_rows(conn: sqlite3.Connection) -> None:
-    dedupe_key = _dedupe_key_expression(
-        {row[1] for row in conn.execute("PRAGMA table_info(faces)").fetchall()}
-    )
+    dedupe_key = _dedupe_key_expression({row[1] for row in conn.execute("PRAGMA table_info(faces)").fetchall()})
     conn.execute(
         f"""
         DELETE FROM faces
@@ -157,9 +155,7 @@ def _ensure_face_schema(conn: sqlite3.Connection) -> None:
 
 
 def _ensure_index_meta_schema(conn: sqlite3.Connection) -> None:
-    conn.execute(
-        "CREATE TABLE IF NOT EXISTS index_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)"
-    )
+    conn.execute("CREATE TABLE IF NOT EXISTS index_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
 
 
 def _read_index_meta(conn: sqlite3.Connection) -> dict[str, str]:
@@ -183,8 +179,7 @@ def _write_index_meta(conn: sqlite3.Connection, *, model_name: str, embedding_di
     if embedding_dim is not None:
         values["embedding_dim"] = str(embedding_dim)
     conn.executemany(
-        "INSERT INTO index_meta (key, value) VALUES (?, ?) "
-        "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+        "INSERT INTO index_meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
         list(values.items()),
     )
 
@@ -210,9 +205,7 @@ def _load_db_face_matrix(
 
     conn = sqlite3.connect(db_path)
     try:
-        rows = conn.execute(
-            "SELECT id, image_path, bbox, embedding FROM faces"
-        ).fetchall()
+        rows = conn.execute("SELECT id, image_path, bbox, embedding FROM faces").fetchall()
     finally:
         conn.close()
 
@@ -256,9 +249,12 @@ def get_db_summary(db_path: Path) -> dict[str, int | str | None]:
     conn = sqlite3.connect(db_path)
     try:
         face_columns = {row[1] for row in conn.execute("PRAGMA table_info(faces)").fetchall()}
-        image_columns = {row[1] for row in conn.execute("PRAGMA table_info(images)").fetchall()} if "images" in {
-            row[0] for row in conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()
-        } else set()
+        image_columns = (
+            {row[1] for row in conn.execute("PRAGMA table_info(images)").fetchall()}
+            if "images"
+            in {row[0] for row in conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()}
+            else set()
+        )
 
         row_count = conn.execute("SELECT COUNT(*) FROM faces").fetchone()[0]
         unique_images = conn.execute("SELECT COUNT(DISTINCT image_path) FROM faces").fetchone()[0]

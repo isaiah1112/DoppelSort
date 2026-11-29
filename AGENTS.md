@@ -30,9 +30,16 @@ Run commands from the repository root:
 
 ```bash
 uv sync --dev
+uv run ruff check .
+uv run ruff format --check .
+uv run mypy src
 uv run pytest -q
 uv run doppelsort --help
 ```
+
+Ruff targets Python 3.12 with a 120-character line length. Mypy checks `src`;
+DeepFace and TensorFlow imports are exempt from missing-stub errors. Pytest
+fails below 85% total coverage (configured in `pyproject.toml`).
 
 Tests live in `tests/`. Use pytest and Click's `CliRunner` for CLI behavior; use temporary SQLite databases and monkeypatched DeepFace calls (via `doppelsort.embeddings`) so tests do not depend on model downloads or face-recognition inference.
 
@@ -40,7 +47,7 @@ Tests live in `tests/`. Use pytest and Click's `CliRunner` for CLI behavior; use
 
 - Keep implementation in the existing `src/doppelsort/` package and follow its type annotations and `Path`-based file handling.
 - Record user-facing changes in `CHANGELOG.md` under `Unreleased` using Keep a Changelog categories. Release headings use the project version.
-- Pre-commit runs Ruff, trailing-whitespace, end-of-file, and YAML/TOML checks; keep `.pre-commit-config.yaml` aligned with the tooling documented in the README.
+- Pre-commit runs Ruff, trailing-whitespace, end-of-file, and YAML/TOML checks; keep `.pre-commit-config.yaml` aligned with the tooling documented in the README and the Ruff version in `pyproject.toml`.
 - Package metadata declares the MIT license from `LICENSE`, a 3.12-only Python requirement, and project URLs; keep it consistent with the repository remote and release notes.
 - Preserve SQLite compatibility with existing index files when changing schemas or queries.
 - Keep command options, defaults, and output aligned with the README and Click help.

@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   incompatible index.
 - `benchmarks/benchmark_match.py` for synthetic vectorized matching benchmarks.
 - `CHANGELOG.md`, pre-commit configuration, and expanded package metadata.
+- Ruff lint/format and mypy checks in CI, plus an 85% coverage gate.
 
 ### Changed
 

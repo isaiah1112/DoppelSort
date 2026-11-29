@@ -26,9 +26,7 @@ def _precompute_hashes(
 ) -> list[tuple[Path, str, str | None, os.stat_result]]:
     def compute(path: Path) -> tuple[Path, str, str | None, os.stat_result]:
         content_hash = _compute_content_hash(path)
-        perceptual_hash = (
-            _compute_perceptual_hash(path) if near_duplicate_threshold else None
-        )
+        perceptual_hash = _compute_perceptual_hash(path) if near_duplicate_threshold else None
         return path, content_hash, perceptual_hash, path.stat()
 
     if workers <= 1:
@@ -66,9 +64,7 @@ def _index_target_directory_into_conn(
     embedding_dim = int(meta["embedding_dim"]) if meta.get("embedding_dim") else None
     known_perceptual_hashes = [
         str(row[0])
-        for row in conn.execute(
-            "SELECT perceptual_hash FROM images WHERE perceptual_hash IS NOT NULL"
-        ).fetchall()
+        for row in conn.execute("SELECT perceptual_hash FROM images WHERE perceptual_hash IS NOT NULL").fetchall()
     ]
 
     prepared = _precompute_hashes(candidates, near_duplicate_threshold, workers)

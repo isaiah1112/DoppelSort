@@ -1,6 +1,5 @@
 import json
 import sqlite3
-from pathlib import Path
 
 import numpy as np
 import pytest
@@ -382,7 +381,9 @@ def test_scan_can_append_multiple_target_directories(tmp_path, monkeypatch) -> N
 
     monkeypatch.setattr(
         "doppelsort.embeddings._extract_face_entries",
-        lambda *args, **kwargs: [{"embedding": np.array([1.0, 0.0, 0.0], dtype=np.float32), "bbox": {"x": 0, "y": 0, "w": 1, "h": 1}}],
+        lambda *args, **kwargs: [
+            {"embedding": np.array([1.0, 0.0, 0.0], dtype=np.float32), "bbox": {"x": 0, "y": 0, "w": 1, "h": 1}}
+        ],
     )
 
     runner = CliRunner()
@@ -424,7 +425,9 @@ def test_scan_adds_missing_columns_to_legacy_images_table(tmp_path, monkeypatch)
 
     monkeypatch.setattr(
         "doppelsort.embeddings._extract_face_entries",
-        lambda *args, **kwargs: [{"embedding": np.array([1.0, 0.0, 0.0], dtype=np.float32), "bbox": {"x": 0, "y": 0, "w": 1, "h": 1}}],
+        lambda *args, **kwargs: [
+            {"embedding": np.array([1.0, 0.0, 0.0], dtype=np.float32), "bbox": {"x": 0, "y": 0, "w": 1, "h": 1}}
+        ],
     )
 
     runner = CliRunner()
@@ -466,7 +469,9 @@ def test_index_target_directories_commits_after_each_directory(tmp_path, monkeyp
     monkeypatch.setattr(indexing, "_index_target_directory_into_conn", flaky_index)
     monkeypatch.setattr(
         "doppelsort.embeddings._extract_face_entries",
-        lambda *args, **kwargs: [{"embedding": np.array([1.0, 0.0, 0.0], dtype=np.float32), "bbox": {"x": 0, "y": 0, "w": 1, "h": 1}}],
+        lambda *args, **kwargs: [
+            {"embedding": np.array([1.0, 0.0, 0.0], dtype=np.float32), "bbox": {"x": 0, "y": 0, "w": 1, "h": 1}}
+        ],
     )
 
     with pytest.raises(RuntimeError, match="later-directory failure"):
@@ -797,7 +802,9 @@ def test_match_sort_by_distance_prefers_lower_score(tmp_path, monkeypatch) -> No
     )
 
     runner = CliRunner()
-    result = runner.invoke(main, ["match", str(source_path), "--db-path", str(db_path), "--by-distance", "--top-n", "2"])
+    result = runner.invoke(
+        main, ["match", str(source_path), "--db-path", str(db_path), "--by-distance", "--top-n", "2"]
+    )
 
     assert result.exit_code == 0
     assert result.output.index("close.jpg") < result.output.index("far.jpg")

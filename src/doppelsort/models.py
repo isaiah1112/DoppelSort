@@ -30,7 +30,7 @@ class ScanStats:
     failed: int = 0
     errors: list[str] = field(default_factory=list)
 
-    def __add__(self, other: "ScanStats") -> "ScanStats":
+    def __add__(self, other: ScanStats) -> ScanStats:
         return ScanStats(
             indexed=self.indexed + other.indexed,
             skipped_duplicate=self.skipped_duplicate + other.skipped_duplicate,

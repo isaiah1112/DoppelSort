@@ -21,10 +21,11 @@ def _compute_perceptual_hash(image_path: Path) -> str | None:
         return None
 
     try:
-        with Image.open(image_path) as image:
-            image = ImageOps.exif_transpose(image)
-            image = image.convert("L").resize((8, 8), getattr(Image, "Resampling", Image).LANCZOS)
-            pixels = np.asarray(image, dtype=np.float32)
+        with Image.open(image_path) as opened:
+            oriented = ImageOps.exif_transpose(opened)
+            resampling = getattr(Image, "Resampling", Image)
+            resized = oriented.convert("L").resize((8, 8), resampling.LANCZOS)
+            pixels = np.asarray(resized, dtype=np.float32)
     except Exception:
         return None
 

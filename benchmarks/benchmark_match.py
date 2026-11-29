@@ -77,10 +77,7 @@ def main() -> None:
             match_once(db_path, query, args.top_n)
             timings.append(time.perf_counter() - start)
 
-    print(
-        f"count={args.count} dim={args.dim} "
-        f"mean={np.mean(timings):.4f}s min={np.min(timings):.4f}s"
-    )
+    print(f"count={args.count} dim={args.dim} mean={np.mean(timings):.4f}s min={np.min(timings):.4f}s")
 
 
 if __name__ == "__main__":
