@@ -36,6 +36,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   vectorized cosine calculation.
 - The package is split into `models`, `hashing`, `embeddings`, `db`, `indexing`,
   and `matching` modules behind the Click CLI layer.
+- The test suite is split into `test_db.py`, `test_matching.py`, `test_scan.py`,
+  and `test_cli.py`, with shared SQLite and fake-embedding builders in
+  `tests/support.py`.
 
 ### Fixed
 

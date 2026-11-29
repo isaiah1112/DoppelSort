@@ -41,7 +41,7 @@ Ruff targets Python 3.12 with a 120-character line length. Mypy checks `src`;
 DeepFace and TensorFlow imports are exempt from missing-stub errors. Pytest
 fails below 85% total coverage (configured in `pyproject.toml`).
 
-Tests live in `tests/`. Use pytest and Click's `CliRunner` for CLI behavior; use temporary SQLite databases and monkeypatched DeepFace calls (via `doppelsort.embeddings`) so tests do not depend on model downloads or face-recognition inference.
+Tests are split by concern into `test_db.py`, `test_matching.py`, `test_scan.py`, and `test_cli.py`, with shared SQLite and fake-embedding builders in `tests/support.py`. Use pytest and Click's `CliRunner` for CLI behavior; use temporary SQLite databases and monkeypatched DeepFace calls (via `doppelsort.embeddings`) so tests do not depend on model downloads or face-recognition inference.
 
 ## Conventions
 

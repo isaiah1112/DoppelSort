@@ -41,8 +41,9 @@ uv run pytest -q
 ```
 
 Pytest reports line and branch coverage for `doppelsort` in the terminal,
-including lines and branches not exercised by the tests. To create a browsable
-HTML report in `htmlcov/`, run:
+including lines and branches not exercised by the tests. Tests are grouped into
+database, matching, scan, and CLI modules with shared builders in
+`tests/support.py`. To create a browsable HTML report in `htmlcov/`, run:
 
 ```bash
 uv run pytest --cov-report=html
