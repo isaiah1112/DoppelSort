@@ -20,7 +20,8 @@ classifiers = [
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "click>=8.1.7",
-    "deepface[tensorflow]>=0.0.93",
+    "deepface>=0.0.93",
+    "mtcnn>=1.0.0",
     "pillow>=10.4.0",
     "tensorflow==2.19.1",
     "tensorflow-metal==1.2.0; sys_platform == 'darwin' and platform_machine == 'arm64'",

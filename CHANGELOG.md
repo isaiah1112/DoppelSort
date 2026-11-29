@@ -47,6 +47,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The unused `find_top_matches` directory helper and its inconsistent
   `DeepFace.verify` scoring path.
+- The redundant `deepface[tensorflow]` extra, replaced by explicit TensorFlow,
+  `tf-keras`, and `mtcnn` runtime dependencies.
 
 ## [0.1.1]
 
