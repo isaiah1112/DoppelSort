@@ -22,6 +22,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `index_meta` records the embedding model and dimension so `match` rejects an
   incompatible index.
 - `benchmarks/benchmark_match.py` for synthetic vectorized matching benchmarks.
+- `benchmarks/evaluate_pairs.py` and `doppelsort.evaluation` for accuracy, FAR,
+  FRR, and threshold sweeps on labeled image pairs.
 - `CHANGELOG.md`, pre-commit configuration, and expanded package metadata.
 - Ruff lint/format and mypy checks in CI, plus an 85% coverage gate.
 

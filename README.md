@@ -227,6 +227,26 @@ them with a single vectorized operation before selecting the top rows, so
 ranking does not loop over faces in Python. A synthetic benchmark is available
 at `benchmarks/benchmark_match.py`.
 
+### Evaluate thresholds on labeled pairs
+
+Create a CSV with paths relative to the CSV file and a truth label, then score
+it with the default threshold or sweep all observed thresholds:
+
+```csv
+image_a,image_b,label
+people/alice-1.jpg,people/alice-2.jpg,same
+people/alice-1.jpg,people/bob-1.jpg,different
+```
+
+```bash
+uv run python benchmarks/evaluate_pairs.py --pairs pairs.csv --sweep
+uv run python benchmarks/evaluate_pairs.py --pairs pairs.csv --model-name Facenet --detector-backend mtcnn
+```
+
+The report includes accuracy, false-accept rate (FAR), false-reject rate (FRR),
+and the per-threshold sweep. Use it to validate the default `ArcFace` and
+`retinaface` choices against your own labeled data.
+
 ## Match a source portrait against the index
 
 ```bash
