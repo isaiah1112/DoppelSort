@@ -1021,3 +1021,103 @@ def test_db_optimize_keeps_rows_with_null_content_hash_from_different_images(tmp
     remaining = conn.execute("SELECT COUNT(*) FROM faces").fetchone()[0]
     conn.close()
     assert remaining == 2
+
+
+def test_scan_records_index_meta(tmp_path, monkeypatch) -> None:
+    target_dir = tmp_path / "targets"
+    target_dir.mkdir()
+    (target_dir / "a.jpg").write_bytes(b"a")
+
+    monkeypatch.setattr(
+        "doppelsort.cli._extract_face_entries",
+        lambda *args, **kwargs: [
+            {"embedding": np.array([1.0, 0.0, 0.0], dtype=np.float32), "bbox": {"x": 0, "y": 0, "w": 1, "h": 1}}
+        ],
+    )
+
+    db_path = tmp_path / "faces.db"
+    runner = CliRunner()
+    result = runner.invoke(main, ["scan", str(target_dir), "--db-path", str(db_path)])
+
+    assert result.exit_code == 0
+    conn = sqlite3.connect(db_path)
+    meta = dict(conn.execute("SELECT key, value FROM index_meta").fetchall())
+    conn.close()
+    assert meta == {"model_name": "ArcFace", "embedding_dim": "3"}
+
+
+def test_match_rejects_index_built_with_different_model(tmp_path, monkeypatch) -> None:
+    target_dir = tmp_path / "targets"
+    target_dir.mkdir()
+    (target_dir / "a.jpg").write_bytes(b"a")
+    source_path = tmp_path / "source.jpg"
+    source_path.write_bytes(b"source")
+
+    monkeypatch.setattr(
+        "doppelsort.cli._extract_face_entries",
+        lambda *args, **kwargs: [
+            {"embedding": np.array([1.0, 0.0, 0.0], dtype=np.float32), "bbox": {"x": 0, "y": 0, "w": 1, "h": 1}}
+        ],
+    )
+
+    db_path = tmp_path / "faces.db"
+    runner = CliRunner()
+    scan_result = runner.invoke(main, ["scan", str(target_dir), "--db-path", str(db_path)])
+    assert scan_result.exit_code == 0
+
+    result = runner.invoke(
+        main,
+        ["match", str(source_path), "--db-path", str(db_path), "--model-name", "Facenet"],
+    )
+
+    assert result.exit_code != 0
+    assert "built with model 'ArcFace'" in result.output
+
+
+def test_match_rejects_mismatched_embedding_dimension(tmp_path, monkeypatch) -> None:
+    source_path = tmp_path / "source.jpg"
+    source_path.write_bytes(b"source")
+    db_path = tmp_path / "faces.db"
+    conn = sqlite3.connect(db_path)
+    conn.execute(
+        """
+        CREATE TABLE faces (
+            id INTEGER PRIMARY KEY,
+            image_path TEXT NOT NULL,
+            bbox TEXT NOT NULL,
+            embedding BLOB NOT NULL,
+            embedding_norm REAL,
+            timestamp INTEGER NOT NULL
+        )
+        """
+    )
+    conn.execute(
+        "INSERT INTO faces (image_path, bbox, embedding, embedding_norm, timestamp) VALUES (?, ?, ?, ?, ?)",
+        (
+            str(tmp_path / "a.jpg"),
+            '{"x": 1, "y": 2, "w": 3, "h": 4}',
+            np.array([1.0, 0.0, 0.0, 0.0], dtype=np.float32).tobytes(),
+            1.0,
+            123,
+        ),
+    )
+    conn.execute("CREATE TABLE index_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
+    conn.executemany(
+        "INSERT INTO index_meta (key, value) VALUES (?, ?)",
+        [("model_name", "ArcFace"), ("embedding_dim", "4")],
+    )
+    conn.commit()
+    conn.close()
+
+    monkeypatch.setattr(
+        "doppelsort.cli._extract_face_entries",
+        lambda *args, **kwargs: [
+            {"embedding": np.array([1.0, 0.0, 0.0], dtype=np.float32), "bbox": {"x": 0, "y": 0, "w": 1, "h": 1}}
+        ],
+    )
+
+    runner = CliRunner()
+    result = runner.invoke(main, ["match", str(source_path), "--db-path", str(db_path)])
+
+    assert result.exit_code != 0
+    assert "dimension 4" in result.output

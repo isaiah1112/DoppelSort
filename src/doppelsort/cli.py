@@ -212,6 +212,39 @@ def _ensure_face_schema(conn: sqlite3.Connection) -> None:
     conn.execute("CREATE INDEX IF NOT EXISTS idx_faces_image_id ON faces(image_id)")
 
 
+def _ensure_index_meta_schema(conn: sqlite3.Connection) -> None:
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS index_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)"
+    )
+
+
+def _read_index_meta(conn: sqlite3.Connection) -> dict[str, str]:
+    table_names = {row[0] for row in conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()}
+    if "index_meta" not in table_names:
+        return {}
+    return {str(key): str(value) for key, value in conn.execute("SELECT key, value FROM index_meta").fetchall()}
+
+
+def _read_index_meta_at(db_path: Path) -> dict[str, str]:
+    conn = sqlite3.connect(db_path)
+    try:
+        return _read_index_meta(conn)
+    finally:
+        conn.close()
+
+
+def _write_index_meta(conn: sqlite3.Connection, *, model_name: str, embedding_dim: int | None) -> None:
+    _ensure_index_meta_schema(conn)
+    values = {"model_name": model_name}
+    if embedding_dim is not None:
+        values["embedding_dim"] = str(embedding_dim)
+    conn.executemany(
+        "INSERT INTO index_meta (key, value) VALUES (?, ?) "
+        "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+        list(values.items()),
+    )
+
+
 def _create_face_index_db(db_path: Path, *, overwrite: bool = False) -> sqlite3.Connection:
     db_path.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(db_path)
@@ -233,9 +266,11 @@ def _create_face_index_db(db_path: Path, *, overwrite: bool = False) -> sqlite3.
     )
     _ensure_image_schema(conn)
     _ensure_face_schema(conn)
+    _ensure_index_meta_schema(conn)
     if overwrite:
         conn.execute("DELETE FROM faces")
         conn.execute("DELETE FROM images")
+        conn.execute("DELETE FROM index_meta")
     return conn
 
 
@@ -270,6 +305,15 @@ def _index_target_directory_into_conn(
     candidates = _list_candidate_images(target_dir)
     if not candidates:
         raise ValueError(f"No supported image files were found in {target_dir}")
+
+    meta = _read_index_meta(conn)
+    indexed_model = meta.get("model_name")
+    if indexed_model and indexed_model != model_name:
+        raise ValueError(
+            f"Index was built with model '{indexed_model}', but '{model_name}' was requested. "
+            "Rescan with --overwrite or use the model that created the index."
+        )
+    embedding_dim = int(meta["embedding_dim"]) if meta.get("embedding_dim") else None
 
     stats = ScanStats()
     pending_face_rows: list[tuple[str, str, bytes, float, int, str | None, str | None, int | None]] = []
@@ -327,6 +371,13 @@ def _index_target_directory_into_conn(
 
             for face in faces:
                 embedding = face["embedding"]
+                face_dim = int(np.asarray(embedding).shape[0])
+                if embedding_dim is None:
+                    embedding_dim = face_dim
+                elif embedding_dim != face_dim:
+                    raise ValueError(
+                        f"Embedding dimension {face_dim} does not match the index dimension {embedding_dim}."
+                    )
                 bbox = face["bbox"]
                 pending_face_rows.append(
                     (
@@ -363,6 +414,7 @@ def _index_target_directory_into_conn(
         stats.indexed += len(pending_face_rows)
         pending_face_rows.clear()
 
+    _write_index_meta(conn, model_name=model_name, embedding_dim=embedding_dim)
     return stats
 
 
@@ -515,6 +567,19 @@ def match_source_to_db(
 
     source_embedding = _select_primary_face(source_faces)["embedding"]
     match_threshold = _resolve_threshold(model_name, threshold)
+    db_meta = _read_index_meta_at(db_path)
+    indexed_model = db_meta.get("model_name")
+    if indexed_model and indexed_model != model_name:
+        raise ValueError(
+            f"Index was built with model '{indexed_model}', but '{model_name}' was requested. "
+            "Use the model that created the index or rescan with --overwrite."
+        )
+    indexed_dim = db_meta.get("embedding_dim")
+    if indexed_dim and int(indexed_dim) != int(np.asarray(source_embedding).shape[0]):
+        raise ValueError(
+            f"Index embeddings have dimension {indexed_dim}, but model '{model_name}' produced "
+            f"{int(np.asarray(source_embedding).shape[0])}."
+        )
     db_faces = _load_db_faces(db_path)
     if not db_faces:
         raise ValueError(f"No face embeddings were found in the SQLite database: {db_path}")
@@ -694,6 +759,7 @@ def get_db_summary(db_path: Path) -> dict[str, int | str | None]:
             duplicate_content_hashes = conn.execute(
                 "SELECT COUNT(*) FROM (SELECT content_hash, COUNT(*) AS dup_count FROM images WHERE content_hash IS NOT NULL GROUP BY content_hash HAVING dup_count > 1)"
             ).fetchone()[0]
+        index_meta = _read_index_meta(conn)
         timestamp_min = conn.execute("SELECT MIN(timestamp) FROM faces").fetchone()[0]
         timestamp_max = conn.execute("SELECT MAX(timestamp) FROM faces").fetchone()[0]
     finally:
@@ -707,6 +773,8 @@ def get_db_summary(db_path: Path) -> dict[str, int | str | None]:
         "duplicate_rows": int(duplicate_rows),
         "unique_content_hashes": int(unique_content_hashes) if unique_content_hashes is not None else None,
         "duplicate_content_hashes": int(duplicate_content_hashes) if duplicate_content_hashes is not None else None,
+        "model_name": index_meta.get("model_name"),
+        "embedding_dim": int(index_meta["embedding_dim"]) if index_meta.get("embedding_dim") else None,
         "first_seen": int(timestamp_min) if timestamp_min is not None else None,
         "last_seen": int(timestamp_max) if timestamp_max is not None else None,
     }
@@ -783,6 +851,8 @@ def db_info(db_path: Path) -> None:
     click.echo(f"unique_embeddings: {summary['unique_embeddings']}")
     click.echo(f"duplicate_groups: {summary['duplicate_groups']}")
     click.echo(f"duplicate_rows: {summary['duplicate_rows']}")
+    click.echo(f"model_name: {summary['model_name']}")
+    click.echo(f"embedding_dim: {summary['embedding_dim']}")
     if summary["unique_content_hashes"] is not None:
         click.echo(f"unique_content_hashes: {summary['unique_content_hashes']}")
     if summary["duplicate_content_hashes"] is not None:

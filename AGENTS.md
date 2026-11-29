@@ -8,6 +8,7 @@
 - Matching uses cosine similarity and a per-model cosine-distance threshold (see `MODEL_COSINE_DISTANCE_THRESHOLDS`). Single-subject commands (`compare`, `match`) use the largest detected face; `scan` indexes every detected face.
 - `scan` returns a `ScanStats` object counting indexed faces, skipped duplicates, images without a detected face, and extraction failures. Log per-image failures at `WARNING` and report aggregate counts in the CLI, keeping the existing `Indexed N faces` line stable.
 - `db info` and `db optimize` share `_dedupe_key_expression`. Keep `duplicate_groups` (group count) and `duplicate_rows` (excess rows) distinct and consistent with the rows `optimize_db` removes. Rows with a `NULL` content hash group by `image_path`.
+- `scan` records `model_name` and `embedding_dim` in the `index_meta` table. `match` must reject an index built with a different model or embedding dimension, while still reading legacy indexes that have no `index_meta` table.
 - See [README.md](README.md) for installation, command usage, score semantics, and database details. Update it when user-facing behavior or commands change.
 
 ## Environment and dependencies

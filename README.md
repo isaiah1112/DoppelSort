@@ -225,6 +225,8 @@ uv run doppelsort db optimize ./faces.db
   `content_hash`)
 - `duplicate_rows`: number of excess rows across those duplicate groups, i.e.
   the rows `db optimize` would remove
+- `model_name`: embedding model recorded when the index was created
+- `embedding_dim`: embedding vector length recorded with the index
 - `unique_content_hashes`: number of distinct image content hashes
 - `duplicate_content_hashes`: number of content-hash groups appearing more
   than once
@@ -244,6 +246,11 @@ their `image_path`, so unrelated legacy rows are not merged. For current
 indexes, identical image files with matching embeddings therefore share a
 deduplication group even if their paths differ. The command reports both the
 number of duplicate groups and the number of removed rows.
+
+`scan` records the embedding `model_name` and `embedding_dim` in an
+`index_meta` table. `match` refuses an index built with a different model or
+embedding dimension instead of silently comparing incompatible vectors.
+Legacy indexes without `index_meta` remain readable.
 
 ## Notes
 
