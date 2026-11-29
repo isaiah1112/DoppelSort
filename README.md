@@ -220,24 +220,30 @@ uv run doppelsort db optimize ./faces.db
 - `rows`: total face entries in the SQLite database
 - `unique_images`: number of distinct image paths with face rows
 - `unique_embeddings`: number of distinct embedding vectors
-- `duplicate_rows`: number of image-path/embedding groups containing repeated
-  face rows
+- `duplicate_groups`: number of content-hash-and-embedding groups containing
+  repeated face rows (falls back to image path for legacy indexes without
+  `content_hash`)
+- `duplicate_rows`: number of excess rows across those duplicate groups, i.e.
+  the rows `db optimize` would remove
 - `unique_content_hashes`: number of distinct image content hashes
 - `duplicate_content_hashes`: number of content-hash groups appearing more
   than once
 - `first_seen` / `last_seen`: earliest and latest face insertion timestamps
   (Unix timestamps)
 
-`duplicate_rows` reports duplicate groups, not the number of excess rows in
-those groups. `unique_images` counts distinct image paths with indexed face
-rows, while `unique_embeddings` counts distinct embedding vectors. One image
-can produce multiple face embeddings.
+`duplicate_groups` counts duplicate groups while `duplicate_rows` counts the
+excess rows across them; both use the same grouping key as `db optimize`.
+`unique_images` counts distinct image paths with indexed face rows, while
+`unique_embeddings` counts distinct embedding vectors. One image can produce
+multiple face embeddings.
 
 `db optimize` removes duplicate face rows and keeps the row with the lowest ID
 for each embedding grouped by `content_hash` when that column exists, or by
-`image_path` for older databases. For current indexes, identical image files
-with matching embeddings therefore share a deduplication group even if their
-paths differ.
+`image_path` for older databases. Rows with a `NULL` content hash fall back to
+their `image_path`, so unrelated legacy rows are not merged. For current
+indexes, identical image files with matching embeddings therefore share a
+deduplication group even if their paths differ. The command reports both the
+number of duplicate groups and the number of removed rows.
 
 ## Notes
 

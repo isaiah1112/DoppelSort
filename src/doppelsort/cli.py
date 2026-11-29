@@ -652,6 +652,13 @@ def compare_images(
     return result
 
 
+def _dedupe_key_expression(face_columns: set[str]) -> str:
+    """Return the SQL expression used to group duplicate face rows."""
+    if "content_hash" in face_columns:
+        return "COALESCE(content_hash, image_path)"
+    return "image_path"
+
+
 def get_db_summary(db_path: Path) -> dict[str, int | str | None]:
     if not db_path.exists():
         raise FileNotFoundError(f"Face database not found: {db_path}")
@@ -666,9 +673,11 @@ def get_db_summary(db_path: Path) -> dict[str, int | str | None]:
         row_count = conn.execute("SELECT COUNT(*) FROM faces").fetchone()[0]
         unique_images = conn.execute("SELECT COUNT(DISTINCT image_path) FROM faces").fetchone()[0]
         unique_embeddings = conn.execute("SELECT COUNT(DISTINCT embedding) FROM faces").fetchone()[0]
-        duplicate_rows = conn.execute(
-            "SELECT COUNT(*) FROM (SELECT image_path, embedding, COUNT(*) AS dup_count FROM faces GROUP BY image_path, embedding HAVING dup_count > 1)"
-        ).fetchone()[0]
+        dedupe_key = _dedupe_key_expression(face_columns)
+        duplicate_groups, duplicate_rows = conn.execute(
+            f"SELECT COUNT(*), COALESCE(SUM(dup_count - 1), 0) "
+            f"FROM (SELECT COUNT(*) AS dup_count FROM faces GROUP BY {dedupe_key}, embedding HAVING COUNT(*) > 1)"
+        ).fetchone()
         unique_content_hashes = None
         duplicate_content_hashes = None
         if "content_hash" in face_columns:
@@ -694,6 +703,7 @@ def get_db_summary(db_path: Path) -> dict[str, int | str | None]:
         "rows": int(row_count),
         "unique_images": int(unique_images),
         "unique_embeddings": int(unique_embeddings),
+        "duplicate_groups": int(duplicate_groups),
         "duplicate_rows": int(duplicate_rows),
         "unique_content_hashes": int(unique_content_hashes) if unique_content_hashes is not None else None,
         "duplicate_content_hashes": int(duplicate_content_hashes) if duplicate_content_hashes is not None else None,
@@ -710,13 +720,25 @@ def optimize_db(db_path: Path) -> dict[str, int | str]:
     try:
         columns = {row[1] for row in conn.execute("PRAGMA table_info(faces)").fetchall()}
         before_rows = conn.execute("SELECT COUNT(*) FROM faces").fetchone()[0]
-        dedupe_key = "content_hash" if "content_hash" in columns else "image_path"
-        duplicate_rows = conn.execute(
-            f"SELECT COUNT(*) FROM (SELECT id FROM faces WHERE id NOT IN (SELECT MIN(id) FROM faces GROUP BY {dedupe_key}, embedding))"
-        ).fetchone()[0]
+        dedupe_key = _dedupe_key_expression(columns)
+        duplicate_groups, duplicate_rows = conn.execute(
+            f"SELECT COUNT(*), COALESCE(SUM(dup_count - 1), 0) "
+            f"FROM (SELECT COUNT(*) AS dup_count FROM faces GROUP BY {dedupe_key}, embedding HAVING COUNT(*) > 1)"
+        ).fetchone()
 
         conn.execute(
-            f"DELETE FROM faces WHERE id NOT IN (SELECT MIN(id) FROM faces GROUP BY {dedupe_key}, embedding)"
+            f"""
+            DELETE FROM faces
+            WHERE id IN (
+                SELECT id FROM (
+                    SELECT id, ROW_NUMBER() OVER (
+                        PARTITION BY {dedupe_key}, embedding ORDER BY id
+                    ) AS row_number
+                    FROM faces
+                )
+                WHERE row_number > 1
+            )
+            """
         )
         conn.commit()
         after_rows = conn.execute("SELECT COUNT(*) FROM faces").fetchone()[0]
@@ -725,6 +747,7 @@ def optimize_db(db_path: Path) -> dict[str, int | str]:
 
     return {
         "removed_rows": int(before_rows - after_rows),
+        "duplicate_groups": int(duplicate_groups),
         "duplicate_rows": int(duplicate_rows),
         "rows_after": int(after_rows),
     }
@@ -758,6 +781,7 @@ def db_info(db_path: Path) -> None:
     click.echo(f"rows: {summary['rows']}")
     click.echo(f"unique_images: {summary['unique_images']}")
     click.echo(f"unique_embeddings: {summary['unique_embeddings']}")
+    click.echo(f"duplicate_groups: {summary['duplicate_groups']}")
     click.echo(f"duplicate_rows: {summary['duplicate_rows']}")
     if summary["unique_content_hashes"] is not None:
         click.echo(f"unique_content_hashes: {summary['unique_content_hashes']}")
@@ -779,6 +803,7 @@ def db_optimize(db_path: Path) -> None:
         raise click.ClickException(str(exc)) from exc
 
     click.echo(f"Removed {result['removed_rows']} duplicate rows from {db_path}")
+    click.echo(f"Duplicate groups: {result['duplicate_groups']}")
     click.echo(f"Rows after optimization: {result['rows_after']}")
 
 

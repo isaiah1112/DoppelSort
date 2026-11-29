@@ -172,7 +172,8 @@ def test_db_info_summarizes_current_image_hash_metadata(tmp_path) -> None:
     assert "rows: 5" in result.output
     assert "unique_images: 3" in result.output
     assert "unique_embeddings: 2" in result.output
-    assert "duplicate_rows: 1" in result.output
+    assert "duplicate_groups: 1" in result.output
+    assert "duplicate_rows: 2" in result.output
     assert "unique_content_hashes: 2" in result.output
     assert "duplicate_content_hashes: 1" in result.output
     assert "first_seen: 10" in result.output
@@ -982,3 +983,41 @@ def test_scan_reports_failure_and_no_face_summary(tmp_path, monkeypatch) -> None
     assert "Indexed 0 faces" in result.output
     assert "Failed to process 1 images" in result.output
     assert "No face detected in 1 images" in result.output
+
+
+def test_db_optimize_keeps_rows_with_null_content_hash_from_different_images(tmp_path) -> None:
+    db_path = tmp_path / "faces.db"
+    conn = sqlite3.connect(db_path)
+    conn.execute(
+        """
+        CREATE TABLE faces (
+            id INTEGER PRIMARY KEY,
+            image_path TEXT NOT NULL,
+            bbox TEXT NOT NULL,
+            embedding BLOB NOT NULL,
+            embedding_norm REAL,
+            timestamp INTEGER NOT NULL,
+            content_hash TEXT
+        )
+        """
+    )
+    duplicate = np.array([1.0, 0.0, 0.0], dtype=np.float32).tobytes()
+    conn.executemany(
+        "INSERT INTO faces (id, image_path, bbox, embedding, embedding_norm, timestamp, content_hash) VALUES (?, ?, ?, ?, ?, ?, ?)",
+        [
+            (1, "/photos/a.jpg", "{}", duplicate, 1.0, 10, None),
+            (2, "/photos/b.jpg", "{}", duplicate, 1.0, 20, None),
+        ],
+    )
+    conn.commit()
+    conn.close()
+
+    runner = CliRunner()
+    result = runner.invoke(main, ["db", "optimize", str(db_path)])
+
+    assert result.exit_code == 0
+    assert "Removed 0 duplicate rows" in result.output
+    conn = sqlite3.connect(db_path)
+    remaining = conn.execute("SELECT COUNT(*) FROM faces").fetchone()[0]
+    conn.close()
+    assert remaining == 2
