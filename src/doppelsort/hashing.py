@@ -1,0 +1,33 @@
+from __future__ import annotations
+
+import hashlib
+from pathlib import Path
+
+import numpy as np
+
+
+def _compute_content_hash(image_path: Path) -> str:
+    digest = hashlib.sha256()
+    with image_path.open("rb") as image_file:
+        for chunk in iter(lambda: image_file.read(65536), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _compute_perceptual_hash(image_path: Path) -> str | None:
+    try:
+        from PIL import Image
+    except Exception:
+        return None
+
+    try:
+        with Image.open(image_path) as image:
+            image = image.convert("L").resize((8, 8), getattr(Image, "Resampling", Image).LANCZOS)
+            pixels = np.asarray(image, dtype=np.float32)
+    except Exception:
+        return None
+
+    mean_value = float(pixels.mean())
+    bits = (pixels > mean_value).astype(np.uint8).flatten()
+    hash_value = int("".join(str(bit) for bit in bits), 2)
+    return f"{hash_value:064x}"

@@ -255,7 +255,7 @@ def test_warns_when_tensorflow_is_cpu_only(monkeypatch, tmp_path) -> None:
 
     monkeypatch.setattr(tf.config, "list_physical_devices", lambda device_type: [])
     monkeypatch.setattr(
-        "doppelsort.cli.DeepFace.represent",
+        "doppelsort.embeddings.DeepFace.represent",
         lambda **kwargs: [{"embedding": np.array([1.0, 0.0, 0.0], dtype=np.float32)}],
     )
 
@@ -304,7 +304,7 @@ def test_scan_can_append_multiple_target_directories(tmp_path, monkeypatch) -> N
     conn.close()
 
     monkeypatch.setattr(
-        "doppelsort.cli._extract_face_entries",
+        "doppelsort.embeddings._extract_face_entries",
         lambda *args, **kwargs: [{"embedding": np.array([1.0, 0.0, 0.0], dtype=np.float32), "bbox": {"x": 0, "y": 0, "w": 1, "h": 1}}],
     )
 
@@ -346,7 +346,7 @@ def test_scan_adds_missing_columns_to_legacy_images_table(tmp_path, monkeypatch)
     conn.close()
 
     monkeypatch.setattr(
-        "doppelsort.cli._extract_face_entries",
+        "doppelsort.embeddings._extract_face_entries",
         lambda *args, **kwargs: [{"embedding": np.array([1.0, 0.0, 0.0], dtype=np.float32), "bbox": {"x": 0, "y": 0, "w": 1, "h": 1}}],
     )
 
@@ -367,7 +367,7 @@ def test_scan_adds_missing_columns_to_legacy_images_table(tmp_path, monkeypatch)
 
 
 def test_index_target_directories_commits_after_each_directory(tmp_path, monkeypatch) -> None:
-    import doppelsort.cli as cli
+    import doppelsort.indexing as indexing
 
     dir1 = tmp_path / "dir1"
     dir2 = tmp_path / "dir2"
@@ -378,7 +378,7 @@ def test_index_target_directories_commits_after_each_directory(tmp_path, monkeyp
 
     db_path = tmp_path / "faces.db"
 
-    real_index = cli._index_target_directory_into_conn
+    real_index = indexing._index_target_directory_into_conn
 
     def flaky_index(conn, target_dir, **kwargs):
         inserted = real_index(conn, target_dir, **kwargs)
@@ -386,15 +386,14 @@ def test_index_target_directories_commits_after_each_directory(tmp_path, monkeyp
             raise RuntimeError("simulated later-directory failure")
         return inserted
 
-    monkeypatch.setattr(cli, "_index_target_directory_into_conn", flaky_index)
+    monkeypatch.setattr(indexing, "_index_target_directory_into_conn", flaky_index)
     monkeypatch.setattr(
-        cli,
-        "_extract_face_entries",
+        "doppelsort.embeddings._extract_face_entries",
         lambda *args, **kwargs: [{"embedding": np.array([1.0, 0.0, 0.0], dtype=np.float32), "bbox": {"x": 0, "y": 0, "w": 1, "h": 1}}],
     )
 
     with pytest.raises(RuntimeError, match="later-directory failure"):
-        cli.index_target_directories([dir1, dir2], db_path)
+        indexing.index_target_directories([dir1, dir2], db_path)
 
     conn = sqlite3.connect(db_path)
     count = conn.execute("SELECT COUNT(*) FROM faces").fetchone()[0]
@@ -409,7 +408,7 @@ def test_compare_command_outputs_like_match(tmp_path, monkeypatch) -> None:
     target_path.write_bytes(b"target")
 
     monkeypatch.setattr(
-        "doppelsort.cli.DeepFace.represent",
+        "doppelsort.embeddings.DeepFace.represent",
         lambda **kwargs: [{"embedding": np.array([1.0, 0.0, 0.0], dtype=np.float32)}],
     )
 
@@ -430,7 +429,7 @@ def test_compare_command_emits_json(tmp_path, monkeypatch) -> None:
 
     monkeypatch.setattr(tf.config, "list_physical_devices", lambda device_type: [object()])
     monkeypatch.setattr(
-        "doppelsort.cli.DeepFace.represent",
+        "doppelsort.embeddings.DeepFace.represent",
         lambda **kwargs: [{"embedding": np.array([1.0, 0.0, 0.0], dtype=np.float32)}],
     )
 
@@ -456,7 +455,7 @@ def test_compare_and_database_match_use_the_same_embedding_scores(tmp_path, monk
         embedding = source_embedding if img_path == str(source_path) else target_embedding
         return [{"embedding": embedding}]
 
-    monkeypatch.setattr("doppelsort.cli.DeepFace.represent", represent)
+    monkeypatch.setattr("doppelsort.embeddings.DeepFace.represent", represent)
 
     db_path = tmp_path / "faces.db"
     conn = sqlite3.connect(db_path)
@@ -507,7 +506,7 @@ def test_scan_skips_exact_duplicate_images_by_content_hash(tmp_path, monkeypatch
         calls.append(str(image_path))
         return [{"embedding": np.array([1.0, 0.0, 0.0], dtype=np.float32), "bbox": {"x": 0, "y": 0, "w": 1, "h": 1}}]
 
-    monkeypatch.setattr("doppelsort.cli._extract_face_entries", fake_extract_face_entries)
+    monkeypatch.setattr("doppelsort.embeddings._extract_face_entries", fake_extract_face_entries)
 
     runner = CliRunner()
     result = runner.invoke(main, ["scan", str(target_dir), "--db-path", str(db_path), "--overwrite"])
@@ -540,7 +539,7 @@ def test_scan_continues_after_face_extraction_failure(tmp_path, monkeypatch) -> 
             raise RuntimeError("simulated extraction failure")
         return [{"embedding": np.array([1.0, 0.0, 0.0], dtype=np.float32), "bbox": {"x": 0, "y": 0, "w": 1, "h": 1}}]
 
-    monkeypatch.setattr("doppelsort.cli._extract_face_entries", extract_face_entries)
+    monkeypatch.setattr("doppelsort.embeddings._extract_face_entries", extract_face_entries)
 
     db_path = tmp_path / "faces.db"
     runner = CliRunner()
@@ -564,7 +563,7 @@ def test_scan_inserts_faces_across_batch_threshold(tmp_path, monkeypatch) -> Non
         {"embedding": np.array([float(index), 0.0, 0.0], dtype=np.float32), "bbox": {"x": index, "y": 0, "w": 1, "h": 1}}
         for index in range(128)
     ]
-    monkeypatch.setattr("doppelsort.cli._extract_face_entries", lambda *args, **kwargs: faces)
+    monkeypatch.setattr("doppelsort.embeddings._extract_face_entries", lambda *args, **kwargs: faces)
 
     db_path = tmp_path / "faces.db"
     runner = CliRunner()
@@ -611,7 +610,7 @@ def test_match_supports_distance_sorting(tmp_path, monkeypatch) -> None:
     conn.close()
 
     monkeypatch.setattr(
-        "doppelsort.cli.DeepFace.represent",
+        "doppelsort.embeddings.DeepFace.represent",
         lambda **kwargs: [{"embedding": np.array([1.0, 0.0, 0.0], dtype=np.float32)}],
     )
 
@@ -664,7 +663,7 @@ def test_match_sort_by_distance_prefers_lower_score(tmp_path, monkeypatch) -> No
     conn.close()
 
     monkeypatch.setattr(
-        "doppelsort.cli.DeepFace.represent",
+        "doppelsort.embeddings.DeepFace.represent",
         lambda **kwargs: [{"embedding": np.array([1.0, 0.0, 0.0], dtype=np.float32)}],
     )
 
@@ -727,7 +726,7 @@ def test_match_uses_sqlite_database(tmp_path, monkeypatch) -> None:
     conn.close()
 
     monkeypatch.setattr(
-        "doppelsort.cli.DeepFace.represent",
+        "doppelsort.embeddings.DeepFace.represent",
         lambda **kwargs: [{"embedding": np.array([1.0, 0.0, 0.0], dtype=np.float32)}],
     )
 
@@ -775,7 +774,7 @@ def test_match_command_emits_json(tmp_path, monkeypatch) -> None:
 
     monkeypatch.setattr(tf.config, "list_physical_devices", lambda device_type: [object()])
     monkeypatch.setattr(
-        "doppelsort.cli.DeepFace.represent",
+        "doppelsort.embeddings.DeepFace.represent",
         lambda **kwargs: [{"embedding": np.array([1.0, 0.0, 0.0], dtype=np.float32)}],
     )
 
@@ -795,7 +794,7 @@ def test_match_reports_missing_source_face(tmp_path, monkeypatch) -> None:
     db_path = tmp_path / "faces.db"
     sqlite3.connect(db_path).close()
     monkeypatch.setattr(tf.config, "list_physical_devices", lambda device_type: [object()])
-    monkeypatch.setattr("doppelsort.cli.DeepFace.represent", lambda **kwargs: [])
+    monkeypatch.setattr("doppelsort.embeddings.DeepFace.represent", lambda **kwargs: [])
 
     runner = CliRunner()
     result = runner.invoke(main, ["match", str(source_path), "--db-path", str(db_path)])
@@ -825,7 +824,7 @@ def test_match_reports_empty_face_index(tmp_path, monkeypatch) -> None:
     conn.close()
     monkeypatch.setattr(tf.config, "list_physical_devices", lambda device_type: [object()])
     monkeypatch.setattr(
-        "doppelsort.cli.DeepFace.represent",
+        "doppelsort.embeddings.DeepFace.represent",
         lambda **kwargs: [{"embedding": np.array([1.0, 0.0, 0.0], dtype=np.float32)}],
     )
 
@@ -852,7 +851,7 @@ def test_find_top_matches_ranks_successful_verifications_and_limits_results(tmp_
             return {}
         raise RuntimeError("simulated verification failure")
 
-    monkeypatch.setattr("doppelsort.cli.DeepFace.verify", verify)
+    monkeypatch.setattr("doppelsort.embeddings.DeepFace.verify", verify)
 
     matches = find_top_matches(source_path, target_dir, top_n=2)
 
@@ -886,7 +885,7 @@ def test_find_top_matches_reports_invalid_inputs_and_no_matches(tmp_path, monkey
         raise RuntimeError("simulated verification failure")
 
     monkeypatch.setattr(
-        "doppelsort.cli.DeepFace.verify",
+        "doppelsort.embeddings.DeepFace.verify",
         fail_verification,
     )
     with pytest.raises(ValueError, match="No valid face matches"):
@@ -903,7 +902,7 @@ def test_compare_uses_cosine_similarity_and_is_magnitude_invariant(tmp_path, mon
         str(target_path): np.array([10.0, 0.0, 0.0], dtype=np.float32),
     }
     monkeypatch.setattr(
-        "doppelsort.cli.DeepFace.represent",
+        "doppelsort.embeddings.DeepFace.represent",
         lambda *, img_path, **kwargs: [{"embedding": embeddings[str(img_path)]}],
     )
 
@@ -925,7 +924,7 @@ def test_compare_threshold_controls_match_decision(tmp_path, monkeypatch) -> Non
     }
     monkeypatch.setattr(tf.config, "list_physical_devices", lambda device_type: [object()])
     monkeypatch.setattr(
-        "doppelsort.cli.DeepFace.represent",
+        "doppelsort.embeddings.DeepFace.represent",
         lambda *, img_path, **kwargs: [{"embedding": embeddings[str(img_path)]}],
     )
 
@@ -955,7 +954,7 @@ def test_compare_uses_largest_face_for_multi_face_images(tmp_path, monkeypatch) 
     def represent(*, img_path, **kwargs):
         return source_faces if str(img_path) == str(source_path) else target_faces
 
-    monkeypatch.setattr("doppelsort.cli.DeepFace.represent", represent)
+    monkeypatch.setattr("doppelsort.embeddings.DeepFace.represent", represent)
 
     results = compare_images(source_path, target_path)
 
@@ -974,7 +973,7 @@ def test_scan_reports_failure_and_no_face_summary(tmp_path, monkeypatch) -> None
             raise RuntimeError("boom")
         return []
 
-    monkeypatch.setattr("doppelsort.cli._extract_face_entries", extract)
+    monkeypatch.setattr("doppelsort.embeddings._extract_face_entries", extract)
 
     runner = CliRunner()
     result = runner.invoke(main, ["scan", str(target_dir), "--db-path", str(tmp_path / "faces.db")])
@@ -1029,7 +1028,7 @@ def test_scan_records_index_meta(tmp_path, monkeypatch) -> None:
     (target_dir / "a.jpg").write_bytes(b"a")
 
     monkeypatch.setattr(
-        "doppelsort.cli._extract_face_entries",
+        "doppelsort.embeddings._extract_face_entries",
         lambda *args, **kwargs: [
             {"embedding": np.array([1.0, 0.0, 0.0], dtype=np.float32), "bbox": {"x": 0, "y": 0, "w": 1, "h": 1}}
         ],
@@ -1054,7 +1053,7 @@ def test_match_rejects_index_built_with_different_model(tmp_path, monkeypatch) -
     source_path.write_bytes(b"source")
 
     monkeypatch.setattr(
-        "doppelsort.cli._extract_face_entries",
+        "doppelsort.embeddings._extract_face_entries",
         lambda *args, **kwargs: [
             {"embedding": np.array([1.0, 0.0, 0.0], dtype=np.float32), "bbox": {"x": 0, "y": 0, "w": 1, "h": 1}}
         ],
@@ -1110,7 +1109,7 @@ def test_match_rejects_mismatched_embedding_dimension(tmp_path, monkeypatch) -> 
     conn.close()
 
     monkeypatch.setattr(
-        "doppelsort.cli._extract_face_entries",
+        "doppelsort.embeddings._extract_face_entries",
         lambda *args, **kwargs: [
             {"embedding": np.array([1.0, 0.0, 0.0], dtype=np.float32), "bbox": {"x": 0, "y": 0, "w": 1, "h": 1}}
         ],
