@@ -113,9 +113,9 @@ def db_optimize(db_path: Path) -> None:
 )
 @click.option(
     "--overwrite/--append",
-    default=True,
+    default=False,
     show_default=True,
-    help="Clear the existing index before scanning or append new faces to the database.",
+    help="Clear the existing index before scanning (explicit --overwrite) or append new faces to the database.",
 )
 @click.option(
     "--near-duplicate-threshold",

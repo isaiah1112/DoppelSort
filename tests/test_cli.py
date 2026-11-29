@@ -268,6 +268,28 @@ def test_warns_when_tensorflow_is_cpu_only(monkeypatch, tmp_path) -> None:
     assert "GPU" in result.output
 
 
+def test_scan_defaults_to_append_instead_of_clearing(tmp_path, monkeypatch) -> None:
+    target_dir_1 = tmp_path / "first"
+    target_dir_2 = tmp_path / "second"
+    target_dir_1.mkdir()
+    target_dir_2.mkdir()
+    (target_dir_1 / "a.jpg").write_bytes(b"a")
+    (target_dir_2 / "b.jpg").write_bytes(b"b")
+
+    monkeypatch.setattr("doppelsort.indexing._compute_content_hash", lambda path: path.name)
+    face = {"embedding": np.array([1.0, 0.0, 0.0], dtype=np.float32), "bbox": {"x": 0, "y": 0, "w": 1, "h": 1}}
+    monkeypatch.setattr("doppelsort.embeddings._extract_face_entries", lambda *args, **kwargs: [face])
+
+    db_path = tmp_path / "faces.db"
+    runner = CliRunner()
+    assert runner.invoke(main, ["scan", str(target_dir_1), "--db-path", str(db_path)]).exit_code == 0
+    assert runner.invoke(main, ["scan", str(target_dir_2), "--db-path", str(db_path)]).exit_code == 0
+
+    conn = sqlite3.connect(db_path)
+    assert conn.execute("SELECT COUNT(*) FROM images").fetchone()[0] == 2
+    conn.close()
+
+
 def test_scan_can_append_multiple_target_directories(tmp_path, monkeypatch) -> None:
     target_dir_1 = tmp_path / "dir1"
     target_dir_2 = tmp_path / "dir2"

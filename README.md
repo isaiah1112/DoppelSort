@@ -94,7 +94,7 @@ Options:
 - `--db-path`: destination SQLite database path (default: `faces.db`)
 - `--model-name`: DeepFace embedding model (default: `ArcFace`)
 - `--detector-backend`: face detection backend (default: `retinaface`; choices: `retinaface`, `mtcnn`, `opencv`, `ssd`, `dlib`, `mediapipe`)
-- `--overwrite / --append`: clear the database before indexing or append to the existing database
+- `--append / --overwrite`: append to the existing index (default) or explicitly clear it before scanning
 - `--near-duplicate-threshold`: skip images whose 64-bit perceptual hash is within N bits of an indexed image (default: `0`, disabled)
 - `--workers`: threads used to hash images before serial DeepFace inference (default: `4`)
 
@@ -114,10 +114,10 @@ applicable, counts of skipped duplicate and near-duplicate images, images with
 no detected face, and images that failed during extraction. Per-image extraction failures are also
 logged at `WARNING`.
 
-`--overwrite` is the default and clears existing face and image rows before
-scanning. Use `--append` to preserve the index. When scanning multiple
-directories, each directory is committed after it completes, so earlier
-directories remain saved if a later one fails.
+Scans append by default and preserve existing face and image rows. Pass
+`--overwrite` explicitly to clear the index before scanning. When scanning
+multiple directories, each directory is committed after it completes, so
+earlier directories remain saved if a later one fails.
 
 The index stores compact `float32` embeddings as SQLite `BLOB` data, with
 image and face metadata.
