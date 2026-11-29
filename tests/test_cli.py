@@ -7,7 +7,7 @@ import pytest
 import tensorflow as tf
 from click.testing import CliRunner
 
-from doppelsort.cli import compare_images, find_top_matches, main, match_source_to_db
+from doppelsort.cli import compare_images, main, match_source_to_db
 
 
 def test_cli_help_renders() -> None:
@@ -962,63 +962,6 @@ def test_match_reports_empty_face_index(tmp_path, monkeypatch) -> None:
 
     assert result.exit_code == 1
     assert "No face embeddings were found in the SQLite database" in result.output
-
-
-def test_find_top_matches_ranks_successful_verifications_and_limits_results(tmp_path, monkeypatch) -> None:
-    source_path = tmp_path / "source.jpg"
-    source_path.write_bytes(b"source")
-    target_dir = tmp_path / "targets"
-    target_dir.mkdir()
-    for name in ("a.jpg", "b.jpg", "c.jpg"):
-        (target_dir / name).write_bytes(name.encode())
-
-    def verify(*, img2_path, **kwargs):
-        target_name = Path(img2_path).name
-        if target_name == "a.jpg":
-            return {"distance": 0.3}
-        if target_name == "b.jpg":
-            return {}
-        raise RuntimeError("simulated verification failure")
-
-    monkeypatch.setattr("doppelsort.embeddings.DeepFace.verify", verify)
-
-    matches = find_top_matches(source_path, target_dir, top_n=2)
-
-    assert [Path(match["path"]).name for match in matches] == ["a.jpg", "b.jpg"]
-    assert matches[1]["distance"] == 100.0
-    assert matches[1]["similarity"] == 0.0
-    assert all("_raw_distance" not in match and "_raw_similarity" not in match for match in matches)
-
-
-def test_find_top_matches_reports_invalid_inputs_and_no_matches(tmp_path, monkeypatch) -> None:
-    source_path = tmp_path / "source.jpg"
-    source_path.write_bytes(b"source")
-    target_dir = tmp_path / "targets"
-    target_dir.mkdir()
-    non_directory = tmp_path / "file"
-    non_directory.write_bytes(b"not a directory")
-
-    with pytest.raises(FileNotFoundError, match="Source image not found"):
-        find_top_matches(tmp_path / "missing.jpg", target_dir)
-    with pytest.raises(FileNotFoundError, match="Target directory not found"):
-        find_top_matches(source_path, tmp_path / "missing")
-    with pytest.raises(NotADirectoryError, match="not a directory"):
-        find_top_matches(source_path, non_directory)
-    with pytest.raises(ValueError, match="No supported image files"):
-        find_top_matches(source_path, target_dir)
-
-    candidate = target_dir / "candidate.jpg"
-    candidate.write_bytes(b"candidate")
-
-    def fail_verification(**kwargs):
-        raise RuntimeError("simulated verification failure")
-
-    monkeypatch.setattr(
-        "doppelsort.embeddings.DeepFace.verify",
-        fail_verification,
-    )
-    with pytest.raises(ValueError, match="No valid face matches"):
-        find_top_matches(source_path, target_dir)
 
 
 def test_compare_uses_cosine_similarity_and_is_magnitude_invariant(tmp_path, monkeypatch) -> None:

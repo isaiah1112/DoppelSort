@@ -11,7 +11,6 @@ from .indexing import index_target_directories
 from .matching import (
     _format_result_line,
     compare_images,
-    find_top_matches,
     match_source_to_db,
 )
 

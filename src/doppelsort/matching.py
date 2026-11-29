@@ -131,63 +131,6 @@ def match_source_to_db(
     return scored_matches
 
 
-def find_top_matches(
-    source_image: Path,
-    target_dir: Path,
-    top_n: int = 5,
-    model_name: str = "ArcFace",
-    detector_backend: str = "retinaface",
-    sort_by: str = "similarity",
-) -> list[dict[str, object]]:
-    if not source_image.exists():
-        raise FileNotFoundError(f"Source image not found: {source_image}")
-    if not target_dir.exists():
-        raise FileNotFoundError(f"Target directory not found: {target_dir}")
-    if not target_dir.is_dir():
-        raise NotADirectoryError(f"Target path is not a directory: {target_dir}")
-
-    candidates = embeddings._list_candidate_images(target_dir)
-    if not candidates:
-        raise ValueError(f"No supported image files were found in {target_dir}")
-
-    matches: list[dict[str, object]] = []
-    for target_image in candidates:
-        try:
-            result = embeddings.DeepFace.verify(
-                img1_path=str(source_image),
-                img2_path=str(target_image),
-                model_name=model_name,
-                detector_backend=detector_backend,
-                enforce_detection=True,
-            )
-        except Exception:
-            continue
-
-        distance = float(result.get("distance", 1.0))
-        similarity = max(0.0, 1.0 - distance)
-        matches.append(
-            {
-                "path": str(target_image),
-                "distance": _to_distance_percent(similarity),
-                "similarity": _to_similarity_percent(similarity),
-                "_raw_distance": distance,
-                "_raw_similarity": similarity,
-            }
-        )
-
-    if not matches:
-        raise ValueError(
-            "No valid face matches were found. Check that the source and target images contain detectable faces."
-        )
-
-    matches = _sort_match_rows(matches, sort_by)
-
-    for item in matches:
-        item.pop("_raw_distance", None)
-        item.pop("_raw_similarity", None)
-    return matches[:top_n]
-
-
 def compare_images(
     source_image: Path,
     target_image: Path,
