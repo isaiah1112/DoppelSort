@@ -1,0 +1,53 @@
+# Changelog
+
+All notable changes to this project are documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+### Added
+
+- Cosine-similarity scoring with L2-normalized `float32` embeddings and a
+  shared scoring helper for `compare` and `match`.
+- Per-model cosine-distance thresholds and a `--threshold` override for the
+  match decision.
+- `--near-duplicate-threshold` to skip images whose perceptual hash is within a
+  Hamming distance of an already indexed image.
+- `--workers` for concurrent hashing and file metadata collection before the
+  serial DeepFace pass.
+- `-v/--verbose`, `-q/--quiet`, and `scan --json` reporting with per-file error
+  messages.
+- `index_meta` records the embedding model and dimension so `match` rejects an
+  incompatible index.
+- `benchmarks/benchmark_match.py` for synthetic vectorized matching benchmarks.
+- `CHANGELOG.md`, pre-commit configuration, and expanded package metadata.
+
+### Changed
+
+- `scan` now appends by default; clearing the index requires `--overwrite`.
+- Scans skip hidden paths and symlinked directories, apply EXIF orientation
+  before perceptual hashing, and report zero-byte files as failures.
+- The SQLite schema is versioned with `PRAGMA user_version`, foreign keys, and a
+  unique `(image_id, embedding)` face constraint.
+- Matching loads embeddings into one NumPy matrix and ranks them with a
+  vectorized cosine calculation.
+- The package is split into `models`, `hashing`, `embeddings`, `db`, `indexing`,
+  and `matching` modules behind the Click CLI layer.
+
+### Fixed
+
+- `db info` and `db optimize` now agree on duplicate groups and removed rows.
+- Extraction failures are logged and counted instead of being silently skipped.
+- Perceptual hashes use packed bytes and honor EXIF orientation.
+
+### Removed
+
+- The unused `find_top_matches` directory helper and its inconsistent
+  `DeepFace.verify` scoring path.
+
+## [0.1.1]
+
+- Initial public CLI: recursive portrait scanning, SQLite face index,
+  direct image comparison, and index maintenance commands.

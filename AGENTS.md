@@ -39,5 +39,8 @@ Tests live in `tests/`. Use pytest and Click's `CliRunner` for CLI behavior; use
 ## Conventions
 
 - Keep implementation in the existing `src/doppelsort/` package and follow its type annotations and `Path`-based file handling.
+- Record user-facing changes in `CHANGELOG.md` under `Unreleased` using Keep a Changelog categories. Release headings use the project version.
+- Pre-commit runs Ruff, trailing-whitespace, end-of-file, and YAML/TOML checks; keep `.pre-commit-config.yaml` aligned with the tooling documented in the README.
+- Package metadata declares the MIT license from `LICENSE`, a 3.12-only Python requirement, and project URLs; keep it consistent with the repository remote and release notes.
 - Preserve SQLite compatibility with existing index files when changing schemas or queries.
 - Keep command options, defaults, and output aligned with the README and Click help.

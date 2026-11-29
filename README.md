@@ -50,6 +50,16 @@ uv run pytest --cov-report=html
 
 ## Contributing and releases
 
+Install the pre-commit hooks before submitting a change:
+
+```bash
+pre-commit install
+```
+
+The hooks run Ruff formatting and lint fixes, trim trailing whitespace, and
+validate YAML and TOML files. Record user-facing changes in `CHANGELOG.md` under
+`Unreleased`; released entries use semantic version headings.
+
 Changes are made on short-lived branches and merged into `main` through pull
 requests after the GitHub Actions checks pass. Dependency changes should update
 both `pyproject.toml` and `uv.lock`; CI checks that the lockfile remains current.
@@ -277,3 +287,7 @@ Legacy indexes without `index_meta` remain readable.
 - The database uses SQLite WAL mode and adds missing image/hash metadata columns
   when opening an older index for scanning, preserving compatibility with
   earlier face tables.
+
+## License
+
+DoppelSort is released under the MIT License. See `LICENSE` for the full text.
