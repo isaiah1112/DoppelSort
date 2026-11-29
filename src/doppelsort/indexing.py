@@ -2,8 +2,10 @@ from __future__ import annotations
 
 import json as json_module
 import logging
+import os
 import sqlite3
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import click
@@ -17,6 +19,25 @@ from .models import ScanStats
 logger = logging.getLogger(__name__)
 
 
+def _precompute_hashes(
+    candidates: list[Path],
+    near_duplicate_threshold: int,
+    workers: int,
+) -> list[tuple[Path, str, str | None, os.stat_result]]:
+    def compute(path: Path) -> tuple[Path, str, str | None, os.stat_result]:
+        content_hash = _compute_content_hash(path)
+        perceptual_hash = (
+            _compute_perceptual_hash(path) if near_duplicate_threshold else None
+        )
+        return path, content_hash, perceptual_hash, path.stat()
+
+    if workers <= 1:
+        return [compute(path) for path in candidates]
+
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        return list(pool.map(compute, candidates))
+
+
 def _index_target_directory_into_conn(
     conn: sqlite3.Connection,
     target_dir: Path,
@@ -24,6 +45,7 @@ def _index_target_directory_into_conn(
     model_name: str,
     detector_backend: str,
     near_duplicate_threshold: int = 0,
+    workers: int = 4,
 ) -> ScanStats:
     if not target_dir.exists():
         raise FileNotFoundError(f"Target directory not found: {target_dir}")
@@ -49,16 +71,12 @@ def _index_target_directory_into_conn(
         ).fetchall()
     ]
 
+    prepared = _precompute_hashes(candidates, near_duplicate_threshold, workers)
+
     stats = ScanStats()
     pending_face_rows: list[tuple[str, str, bytes, float, int, str | None, str | None, int | None]] = []
-    with click.progressbar(candidates, label=f"Indexing {target_dir.name}") as progress:
-        for image_path in progress:
-            content_hash = _compute_content_hash(image_path)
-            perceptual_hash = (
-                _compute_perceptual_hash(image_path) if near_duplicate_threshold else None
-            )
-            file_stat = image_path.stat()
-
+    with click.progressbar(prepared, label=f"Indexing {target_dir.name}") as progress:
+        for image_path, content_hash, perceptual_hash, file_stat in progress:
             existing_image = conn.execute(
                 "SELECT id FROM images WHERE content_hash = ? LIMIT 1",
                 (content_hash,),
@@ -172,6 +190,7 @@ def index_target_directory(
     detector_backend: str = "retinaface",
     overwrite: bool = True,
     near_duplicate_threshold: int = 0,
+    workers: int = 4,
 ) -> ScanStats:
     conn = _create_face_index_db(db_path, overwrite=overwrite)
     try:
@@ -181,6 +200,7 @@ def index_target_directory(
             model_name=model_name,
             detector_backend=detector_backend,
             near_duplicate_threshold=near_duplicate_threshold,
+            workers=workers,
         )
         conn.commit()
         return stats
@@ -195,6 +215,7 @@ def index_target_directories(
     detector_backend: str = "retinaface",
     overwrite: bool = True,
     near_duplicate_threshold: int = 0,
+    workers: int = 4,
 ) -> ScanStats:
     if not target_dirs:
         raise ValueError("At least one target directory is required.")
@@ -209,6 +230,7 @@ def index_target_directories(
                 model_name=model_name,
                 detector_backend=detector_backend,
                 near_duplicate_threshold=near_duplicate_threshold,
+                workers=workers,
             )
             conn.commit()
         return stats

@@ -124,6 +124,13 @@ def db_optimize(db_path: Path) -> None:
     type=click.IntRange(0, 64),
     help="Skip images whose perceptual hash is within N bits of an indexed image. 0 disables the check.",
 )
+@click.option(
+    "--workers",
+    default=4,
+    show_default=True,
+    type=click.IntRange(1, 32),
+    help="Number of threads used to hash images before inference.",
+)
 def scan(
     target_dirs: tuple[Path, ...],
     db_path: Path,
@@ -131,6 +138,7 @@ def scan(
     detector_backend: str,
     overwrite: bool,
     near_duplicate_threshold: int,
+    workers: int,
 ) -> None:
     """Scan one or more directories of portraits and create or extend a SQLite face index."""
     _warn_if_cpu_only()
@@ -145,6 +153,7 @@ def scan(
             detector_backend=detector_backend,
             overwrite=overwrite,
             near_duplicate_threshold=near_duplicate_threshold,
+            workers=workers,
         )
     except (FileNotFoundError, NotADirectoryError, ValueError) as exc:
         raise click.ClickException(str(exc)) from exc

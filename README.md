@@ -96,6 +96,7 @@ Options:
 - `--detector-backend`: face detection backend (default: `retinaface`; choices: `retinaface`, `mtcnn`, `opencv`, `ssd`, `dlib`, `mediapipe`)
 - `--overwrite / --append`: clear the database before indexing or append to the existing database
 - `--near-duplicate-threshold`: skip images whose 64-bit perceptual hash is within N bits of an indexed image (default: `0`, disabled)
+- `--workers`: threads used to hash images before serial DeepFace inference (default: `4`)
 
 The scan command indexes every detected face in each supported image (`.png`,
 `.jpg`, `.jpeg`, `.bmp`, or `.webp`), searching each target directory
@@ -104,7 +105,9 @@ perceptual hash when possible. Files with identical content hashes are skipped
 before DeepFace extraction, including copies already present in the index when
 using `--append`. Set `--near-duplicate-threshold` to a small Hamming distance
 (for example `6`) to skip visually similar images as well; the perceptual hash
-is only computed when this option is enabled.
+is only computed when this option is enabled. Hashing and file metadata are
+precomputed with `--workers` threads while DeepFace inference remains serial;
+DeepFace reuses its loaded model within the scan process.
 
 After each run the scan command prints the number of indexed faces and, when
 applicable, counts of skipped duplicate and near-duplicate images, images with
