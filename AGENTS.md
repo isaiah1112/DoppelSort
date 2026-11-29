@@ -4,7 +4,8 @@
 
 - DoppelSort is a Python 3.12 CLI. The `doppelsort` command is registered in `pyproject.toml`; `src/doppelsort/__main__.py` also supports `uv run python -m doppelsort`.
 - `src/doppelsort/cli.py` contains the Click commands and face-indexing, comparison, and SQLite operations. Keep CLI changes consistent across command help, output, and the underlying functions.
-- The SQLite index stores face embeddings as `float32` BLOBs, with image and face metadata. Scanning computes a SHA-256 content hash and skips exact duplicate images before DeepFace extraction; multi-directory scans commit after each directory.
+- The SQLite index stores L2-normalized `float32` face embeddings as BLOBs, with image and face metadata. Scanning computes a SHA-256 content hash and skips exact duplicate images before DeepFace extraction; multi-directory scans commit after each directory.
+- Matching uses cosine similarity and a per-model cosine-distance threshold (see `MODEL_COSINE_DISTANCE_THRESHOLDS`). Single-subject commands (`compare`, `match`) use the largest detected face; `scan` indexes every detected face.
 - See [README.md](README.md) for installation, command usage, score semantics, and database details. Update it when user-facing behavior or commands change.
 
 ## Environment and dependencies

@@ -17,6 +17,30 @@ from deepface import DeepFace
 
 SUPPORTED_IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".bmp", ".webp"}
 
+# DeepFace's published cosine-distance thresholds. A pair is considered a match
+# when the cosine distance between embeddings is at or below the model's value.
+MODEL_COSINE_DISTANCE_THRESHOLDS: dict[str, float] = {
+    "VGG-Face": 0.68,
+    "Facenet": 0.40,
+    "Facenet512": 0.30,
+    "OpenFace": 0.10,
+    "DeepFace": 0.23,
+    "DeepID": 0.015,
+    "ArcFace": 0.68,
+    "Dlib": 0.07,
+    "SFace": 0.593,
+    "GhostFaceNet": 0.65,
+}
+DEFAULT_MATCH_THRESHOLD = 0.68
+
+
+def _normalize_embedding(embedding: np.ndarray) -> np.ndarray:
+    array = np.asarray(embedding, dtype=np.float32).reshape(-1)
+    norm = float(np.linalg.norm(array))
+    if norm > 0.0:
+        array = array / norm
+    return array.astype(np.float32)
+
 
 def _warn_if_cpu_only() -> None:
     try:
@@ -82,18 +106,33 @@ def _extract_face_entries(
             continue
 
         bbox = item.get("facial_area") or item.get("bbox") or {"x": 0, "y": 0, "w": 0, "h": 0}
-        faces.append({"embedding": arr.astype(np.float32), "bbox": bbox})
+        faces.append({"embedding": _normalize_embedding(arr), "bbox": bbox})
 
     return faces
 
 
+def _bbox_area(bbox: object) -> float:
+    if not isinstance(bbox, dict):
+        return 0.0
+    try:
+        return float(bbox.get("w", 0)) * float(bbox.get("h", 0))
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def _select_primary_face(faces: list[dict[str, Any]]) -> dict[str, Any]:
+    """Choose one representative face, preferring the largest detected region."""
+    if not faces:
+        raise ValueError("At least one detected face is required to select the primary face.")
+    return max(faces, key=lambda face: _bbox_area(face.get("bbox")))
+
+
 def _serialize_embedding(embedding: np.ndarray) -> bytes:
-    array = np.asarray(embedding, dtype=np.float32)
-    return array.tobytes()
+    return _normalize_embedding(embedding).tobytes()
 
 
 def _deserialize_embedding(blob: bytes) -> np.ndarray:
-    return np.frombuffer(blob, dtype=np.float32).copy()
+    return _normalize_embedding(np.frombuffer(blob, dtype=np.float32))
 
 
 def _compute_content_hash(image_path: Path) -> str:
@@ -390,10 +429,27 @@ def _to_distance_percent(similarity: float) -> float:
     return round(max(0.0, min(100.0, (1.0 - float(similarity)) * 100.0)), 2)
 
 
+def _resolve_threshold(model_name: str, threshold: float | None) -> float:
+    if threshold is not None:
+        return float(threshold)
+    return MODEL_COSINE_DISTANCE_THRESHOLDS.get(model_name, DEFAULT_MATCH_THRESHOLD)
+
+
 def _score_embeddings(source_embedding: np.ndarray, candidate_embedding: np.ndarray) -> tuple[float, float]:
-    distance = float(np.linalg.norm(source_embedding - candidate_embedding))
-    similarity = 1.0 / (1.0 + distance)
-    return distance, similarity
+    """Return cosine distance and cosine similarity for two embeddings."""
+    source = _normalize_embedding(source_embedding)
+    candidate = _normalize_embedding(candidate_embedding)
+    similarity = float(np.dot(source, candidate))
+    similarity = max(-1.0, min(1.0, similarity))
+    return 1.0 - similarity, similarity
+
+
+def _format_result_line(index: int, result: dict[str, object]) -> str:
+    match_label = "yes" if result.get("is_match") else "no"
+    return (
+        f"{index}. {result['path']} | distance={result['distance']}% "
+        f"| similarity={result['similarity']}% | match={match_label}"
+    )
 
 
 def _sort_match_rows(rows: list[dict[str, object]], sort_by: str) -> list[dict[str, object]]:
@@ -415,6 +471,7 @@ def match_source_to_db(
     model_name: str = "ArcFace",
     detector_backend: str = "retinaface",
     sort_by: str = "similarity",
+    threshold: float | None = None,
 ) -> list[dict[str, object]]:
     if not source_image.exists():
         raise FileNotFoundError(f"Source image not found: {source_image}")
@@ -429,7 +486,8 @@ def match_source_to_db(
             "No valid face was detected in the source image. Check that the source image contains a detectable portrait."
         )
 
-    source_embedding = np.mean(np.stack([face["embedding"] for face in source_faces]), axis=0).astype(np.float32)
+    source_embedding = _select_primary_face(source_faces)["embedding"]
+    match_threshold = _resolve_threshold(model_name, threshold)
     db_faces = _load_db_faces(db_path)
     if not db_faces:
         raise ValueError(f"No face embeddings were found in the SQLite database: {db_path}")
@@ -445,6 +503,7 @@ def match_source_to_db(
                 "bbox": record["bbox"],
                 "distance": _to_distance_percent(similarity),
                 "similarity": _to_similarity_percent(similarity),
+                "is_match": bool(distance <= match_threshold),
                 "_raw_distance": distance,
                 "_raw_similarity": similarity,
             }
@@ -521,6 +580,7 @@ def compare_images(
     model_name: str = "ArcFace",
     detector_backend: str = "retinaface",
     sort_by: str = "similarity",
+    threshold: float | None = None,
 ) -> list[dict[str, object]]:
     if not source_image.exists():
         raise FileNotFoundError(f"Source image not found: {source_image}")
@@ -542,8 +602,9 @@ def compare_images(
             "No valid faces were detected in the source or target image. Check that both images contain detectable portraits."
         )
 
-    source_embedding = np.mean(np.stack([face["embedding"] for face in source_faces]), axis=0).astype(np.float32)
-    target_embedding = np.mean(np.stack([face["embedding"] for face in target_faces]), axis=0).astype(np.float32)
+    source_embedding = _select_primary_face(source_faces)["embedding"]
+    target_embedding = _select_primary_face(target_faces)["embedding"]
+    match_threshold = _resolve_threshold(model_name, threshold)
     distance, similarity = _score_embeddings(source_embedding, target_embedding)
 
     result: list[dict[str, object]] = [
@@ -551,6 +612,7 @@ def compare_images(
             "path": str(target_image),
             "distance": _to_distance_percent(similarity),
             "similarity": _to_similarity_percent(similarity),
+            "is_match": bool(distance <= match_threshold),
             "_raw_distance": distance,
             "_raw_similarity": similarity,
         }
@@ -769,6 +831,12 @@ def scan(
     help="Rank the comparison by the highest similarity score or the lowest distance value (lower distance is better).",
 )
 @click.option(
+    "--threshold",
+    default=None,
+    type=click.FloatRange(0.0, 2.0),
+    help="Cosine-distance threshold for the match decision (default: per-model threshold).",
+)
+@click.option(
     "--json",
     is_flag=True,
     default=False,
@@ -780,6 +848,7 @@ def compare(
     model_name: str,
     detector_backend: str,
     by_similarity: bool,
+    threshold: float | None,
     json: bool,
 ) -> None:
     """Compare two portraits and report their similarity and distance scores."""
@@ -792,6 +861,7 @@ def compare(
             model_name=model_name,
             detector_backend=detector_backend,
             sort_by=sort_by,
+            threshold=threshold,
         )
     except (FileNotFoundError, NotADirectoryError, ValueError) as exc:
         raise click.ClickException(str(exc)) from exc
@@ -801,7 +871,7 @@ def compare(
         return
 
     for idx, result in enumerate(results, start=1):
-        click.echo(f"{idx}. {result['path']} | distance={result['distance']}% | similarity={result['similarity']}%")
+        click.echo(_format_result_line(idx, result))
 
 
 @main.command("match")
@@ -838,6 +908,12 @@ def compare(
     help="Rank matches by the highest similarity score or the lowest distance value (lower distance is better).",
 )
 @click.option(
+    "--threshold",
+    default=None,
+    type=click.FloatRange(0.0, 2.0),
+    help="Cosine-distance threshold for the match decision (default: per-model threshold).",
+)
+@click.option(
     "--json",
     is_flag=True,
     default=False,
@@ -850,6 +926,7 @@ def match(
     model_name: str,
     detector_backend: str,
     by_similarity: bool,
+    threshold: float | None,
     json: bool,
 ) -> None:
     """Match a source portrait against faces already indexed in SQLite."""
@@ -863,6 +940,7 @@ def match(
             model_name=model_name,
             detector_backend=detector_backend,
             sort_by=sort_by,
+            threshold=threshold,
         )
     except (FileNotFoundError, NotADirectoryError, ValueError) as exc:
         raise click.ClickException(str(exc)) from exc
@@ -872,7 +950,7 @@ def match(
         return
 
     for idx, result in enumerate(results, start=1):
-        click.echo(f"{idx}. {result['path']} | distance={result['distance']}% | similarity={result['similarity']}%")
+        click.echo(_format_result_line(idx, result))
 
 
 if __name__ == "__main__":

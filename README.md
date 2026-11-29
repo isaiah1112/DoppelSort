@@ -155,23 +155,32 @@ uv run doppelsort compare ./source.jpg ./target.jpg --json
 This command compares two images and prints the same text output style as `match`:
 
 ```text
-1. /path/to/target.jpg | distance=12.34% | similarity=87.66%
+1. /path/to/target.jpg | distance=12.34% | similarity=87.66% | match=yes
 ```
 
-Both commands calculate the Euclidean distance between face embeddings, then
-derive the displayed percentages from that distance as
-`similarity = 1 / (1 + distance)` and `distance = 1 - similarity`. This shared
+Both commands L2-normalize face embeddings and compare them with cosine
+similarity. Displayed values are `similarity = cosine_similarity` and
+`distance = 1 - similarity`, scaled to 0-100 for text output. This shared
 scoring method keeps `compare` and SQLite-backed `match` results consistent
 for the same pair of embeddings. The displayed values range from 0 to 100:
 
 - `similarity`: higher is better
 - `distance`: lower is better
 
-These are normalized scores derived from the embedding distance, not calibrated
-probabilities or identity-confidence estimates. The directory-comparison
-helper uses DeepFace verification scores instead. `--by-similarity` is the
-default sort order; `--by-distance` sorts from lowest distance upward. Add
-`--json` to either command for a JSON array of result objects.
+For portrait images containing more than one detected face, `compare`, `match`,
+and the indexing path use the largest detected face (by bounding-box area) as
+the subject. Scan indexes every detected face so a gallery can contain multiple
+people.
+
+The `match` field is a decision based on a cosine-distance threshold. The
+default threshold is chosen per model from DeepFace's published values (for
+example `0.68` for `ArcFace`); override it with `--threshold`. These are
+normalized scores and threshold decisions, not calibrated probabilities or
+identity-confidence estimates.
+
+`--by-similarity` is the default sort order; `--by-distance` sorts from lowest
+distance upward. Add `--json` to either command for a JSON array of result
+objects; JSON results include `is_match` as a boolean.
 
 ## Match a source portrait against the index
 
@@ -189,8 +198,10 @@ The sort behavior is:
 - `--by-similarity`: highest similarity first
 - `--by-distance`: lowest distance first
 
-Text results contain the image path, distance, and similarity for each indexed
-face. JSON results also include the face record's `id` and `bbox`.
+Text results contain the image path, distance, similarity, and match decision for
+each indexed face. JSON results also include the face record's `id`, `bbox`, and
+`is_match` boolean. Use `--threshold` to override the per-model cosine-distance
+match threshold.
 
 ## Inspect and maintain the SQLite database
 

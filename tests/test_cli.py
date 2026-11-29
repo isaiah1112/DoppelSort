@@ -890,3 +890,73 @@ def test_find_top_matches_reports_invalid_inputs_and_no_matches(tmp_path, monkey
     )
     with pytest.raises(ValueError, match="No valid face matches"):
         find_top_matches(source_path, target_dir)
+
+
+def test_compare_uses_cosine_similarity_and_is_magnitude_invariant(tmp_path, monkeypatch) -> None:
+    source_path = tmp_path / "source.jpg"
+    target_path = tmp_path / "target.jpg"
+    source_path.write_bytes(b"source")
+    target_path.write_bytes(b"target")
+    embeddings = {
+        str(source_path): np.array([1.0, 0.0, 0.0], dtype=np.float32),
+        str(target_path): np.array([10.0, 0.0, 0.0], dtype=np.float32),
+    }
+    monkeypatch.setattr(
+        "doppelsort.cli.DeepFace.represent",
+        lambda *, img_path, **kwargs: [{"embedding": embeddings[str(img_path)]}],
+    )
+
+    results = compare_images(source_path, target_path)
+
+    assert results[0]["similarity"] == 100.0
+    assert results[0]["distance"] == 0.0
+    assert results[0]["is_match"] is True
+
+
+def test_compare_threshold_controls_match_decision(tmp_path, monkeypatch) -> None:
+    source_path = tmp_path / "source.jpg"
+    target_path = tmp_path / "target.jpg"
+    source_path.write_bytes(b"source")
+    target_path.write_bytes(b"target")
+    embeddings = {
+        str(source_path): np.array([1.0, 0.0, 0.0], dtype=np.float32),
+        str(target_path): np.array([0.0, 1.0, 0.0], dtype=np.float32),
+    }
+    monkeypatch.setattr(tf.config, "list_physical_devices", lambda device_type: [object()])
+    monkeypatch.setattr(
+        "doppelsort.cli.DeepFace.represent",
+        lambda *, img_path, **kwargs: [{"embedding": embeddings[str(img_path)]}],
+    )
+
+    runner = CliRunner()
+    strict = runner.invoke(main, ["compare", str(source_path), str(target_path), "--threshold", "0.5", "--json"])
+    lenient = runner.invoke(main, ["compare", str(source_path), str(target_path), "--threshold", "1.5", "--json"])
+
+    assert strict.exit_code == 0
+    assert lenient.exit_code == 0
+    assert json.loads(strict.stdout)[0]["is_match"] is False
+    assert json.loads(lenient.stdout)[0]["is_match"] is True
+
+
+def test_compare_uses_largest_face_for_multi_face_images(tmp_path, monkeypatch) -> None:
+    source_path = tmp_path / "source.jpg"
+    target_path = tmp_path / "target.jpg"
+    source_path.write_bytes(b"source")
+    target_path.write_bytes(b"target")
+    source_faces = [
+        {"embedding": np.array([1.0, 0.0, 0.0], dtype=np.float32), "bbox": {"x": 0, "y": 0, "w": 10, "h": 10}},
+        {"embedding": np.array([0.0, 1.0, 0.0], dtype=np.float32), "bbox": {"x": 0, "y": 0, "w": 100, "h": 100}},
+    ]
+    target_faces = [
+        {"embedding": np.array([0.0, 1.0, 0.0], dtype=np.float32), "bbox": {"x": 0, "y": 0, "w": 50, "h": 50}},
+    ]
+
+    def represent(*, img_path, **kwargs):
+        return source_faces if str(img_path) == str(source_path) else target_faces
+
+    monkeypatch.setattr("doppelsort.cli.DeepFace.represent", represent)
+
+    results = compare_images(source_path, target_path)
+
+    assert results[0]["similarity"] == 100.0
+    assert results[0]["is_match"] is True
