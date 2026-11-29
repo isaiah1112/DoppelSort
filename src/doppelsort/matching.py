@@ -23,12 +23,18 @@ def _resolve_threshold(model_name: str, threshold: float | None) -> float:
     return MODEL_COSINE_DISTANCE_THRESHOLDS.get(model_name, DEFAULT_MATCH_THRESHOLD)
 
 
+def _cosine_similarities(matrix: np.ndarray, vector: np.ndarray) -> np.ndarray:
+    """Return clipped cosine similarities for every row of a normalized matrix."""
+    with np.errstate(all="ignore"):
+        similarities = matrix @ vector
+    return np.clip(similarities, -1.0, 1.0)
+
+
 def _score_embeddings(source_embedding: np.ndarray, candidate_embedding: np.ndarray) -> tuple[float, float]:
     """Return cosine distance and cosine similarity for two embeddings."""
     source = embeddings._normalize_embedding(source_embedding)
     candidate = embeddings._normalize_embedding(candidate_embedding)
-    similarity = float(np.dot(source, candidate))
-    similarity = max(-1.0, min(1.0, similarity))
+    similarity = float(_cosine_similarities(candidate.reshape(1, -1), source)[0])
     return 1.0 - similarity, similarity
 
 
@@ -100,9 +106,7 @@ def match_source_to_db(
             f"{source_vector.shape[0]}."
         )
 
-    with np.errstate(all="ignore"):
-        similarities = matrix @ source_vector
-    np.clip(similarities, -1.0, 1.0, out=similarities)
+    similarities = _cosine_similarities(matrix, source_vector)
     distances = 1.0 - similarities
 
     normalized_sort = sort_by.lower()
