@@ -960,3 +960,25 @@ def test_compare_uses_largest_face_for_multi_face_images(tmp_path, monkeypatch) 
 
     assert results[0]["similarity"] == 100.0
     assert results[0]["is_match"] is True
+
+
+def test_scan_reports_failure_and_no_face_summary(tmp_path, monkeypatch) -> None:
+    target_dir = tmp_path / "targets"
+    target_dir.mkdir()
+    (target_dir / "a.jpg").write_bytes(b"a")
+    (target_dir / "b.jpg").write_bytes(b"b")
+
+    def extract(image_path, **kwargs):
+        if image_path.name == "a.jpg":
+            raise RuntimeError("boom")
+        return []
+
+    monkeypatch.setattr("doppelsort.cli._extract_face_entries", extract)
+
+    runner = CliRunner()
+    result = runner.invoke(main, ["scan", str(target_dir), "--db-path", str(tmp_path / "faces.db")])
+
+    assert result.exit_code == 0
+    assert "Indexed 0 faces" in result.output
+    assert "Failed to process 1 images" in result.output
+    assert "No face detected in 1 images" in result.output

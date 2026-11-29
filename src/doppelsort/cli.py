@@ -6,6 +6,7 @@ import logging
 import os
 import sqlite3
 import time
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -14,6 +15,8 @@ import numpy as np
 
 os.environ.setdefault("DEEPFACE_LOG_LEVEL", str(logging.ERROR))
 from deepface import DeepFace
+
+logger = logging.getLogger(__name__)
 
 SUPPORTED_IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".bmp", ".webp"}
 
@@ -236,13 +239,29 @@ def _create_face_index_db(db_path: Path, *, overwrite: bool = False) -> sqlite3.
     return conn
 
 
+@dataclass
+class ScanStats:
+    indexed: int = 0
+    skipped_duplicate: int = 0
+    no_face: int = 0
+    failed: int = 0
+
+    def __add__(self, other: "ScanStats") -> "ScanStats":
+        return ScanStats(
+            indexed=self.indexed + other.indexed,
+            skipped_duplicate=self.skipped_duplicate + other.skipped_duplicate,
+            no_face=self.no_face + other.no_face,
+            failed=self.failed + other.failed,
+        )
+
+
 def _index_target_directory_into_conn(
     conn: sqlite3.Connection,
     target_dir: Path,
     *,
     model_name: str,
     detector_backend: str,
-) -> int:
+) -> ScanStats:
     if not target_dir.exists():
         raise FileNotFoundError(f"Target directory not found: {target_dir}")
     if not target_dir.is_dir():
@@ -252,7 +271,7 @@ def _index_target_directory_into_conn(
     if not candidates:
         raise ValueError(f"No supported image files were found in {target_dir}")
 
-    inserted_rows = 0
+    stats = ScanStats()
     pending_face_rows: list[tuple[str, str, bytes, float, int, str | None, str | None, int | None]] = []
     with click.progressbar(candidates, label=f"Indexing {target_dir.name}") as progress:
         for image_path in progress:
@@ -265,6 +284,7 @@ def _index_target_directory_into_conn(
                 (content_hash,),
             ).fetchone()
             if content_hash and existing_image is not None:
+                stats.skipped_duplicate += 1
                 continue
 
             conn.execute(
@@ -295,7 +315,14 @@ def _index_target_directory_into_conn(
 
             try:
                 faces = _extract_face_entries(image_path, model_name=model_name, detector_backend=detector_backend)
-            except Exception:
+            except Exception as exc:
+                stats.failed += 1
+                logger.warning("Failed to extract faces from %s: %s", image_path, exc)
+                continue
+
+            if not faces:
+                stats.no_face += 1
+                logger.debug("No face detected in %s", image_path)
                 continue
 
             for face in faces:
@@ -322,7 +349,7 @@ def _index_target_directory_into_conn(
                     """,
                     pending_face_rows,
                 )
-                inserted_rows += len(pending_face_rows)
+                stats.indexed += len(pending_face_rows)
                 pending_face_rows.clear()
 
     if pending_face_rows:
@@ -333,10 +360,10 @@ def _index_target_directory_into_conn(
             """,
             pending_face_rows,
         )
-        inserted_rows += len(pending_face_rows)
+        stats.indexed += len(pending_face_rows)
         pending_face_rows.clear()
 
-    return inserted_rows
+    return stats
 
 
 def index_target_directory(
@@ -345,17 +372,17 @@ def index_target_directory(
     model_name: str = "ArcFace",
     detector_backend: str = "retinaface",
     overwrite: bool = True,
-) -> int:
+) -> ScanStats:
     conn = _create_face_index_db(db_path, overwrite=overwrite)
     try:
-        inserted_rows = _index_target_directory_into_conn(
+        stats = _index_target_directory_into_conn(
             conn,
             target_dir,
             model_name=model_name,
             detector_backend=detector_backend,
         )
         conn.commit()
-        return inserted_rows
+        return stats
     finally:
         conn.close()
 
@@ -366,22 +393,22 @@ def index_target_directories(
     model_name: str = "ArcFace",
     detector_backend: str = "retinaface",
     overwrite: bool = True,
-) -> int:
+) -> ScanStats:
     if not target_dirs:
         raise ValueError("At least one target directory is required.")
 
     conn = _create_face_index_db(db_path, overwrite=overwrite)
-    inserted_rows = 0
+    stats = ScanStats()
     try:
         for target_dir in target_dirs:
-            inserted_rows += _index_target_directory_into_conn(
+            stats = stats + _index_target_directory_into_conn(
                 conn,
                 target_dir,
                 model_name=model_name,
                 detector_backend=detector_backend,
             )
             conn.commit()
-        return inserted_rows
+        return stats
     finally:
         conn.close()
 
@@ -796,7 +823,7 @@ def scan(
         raise click.UsageError("At least one target directory is required.")
 
     try:
-        inserted = index_target_directories(
+        stats = index_target_directories(
             target_dirs=list(target_dirs),
             db_path=db_path,
             model_name=model_name,
@@ -806,7 +833,13 @@ def scan(
     except (FileNotFoundError, NotADirectoryError, ValueError) as exc:
         raise click.ClickException(str(exc)) from exc
 
-    click.echo(f"Indexed {inserted} faces into {db_path}")
+    click.echo(f"Indexed {stats.indexed} faces into {db_path}")
+    if stats.skipped_duplicate:
+        click.echo(f"Skipped {stats.skipped_duplicate} duplicate images")
+    if stats.no_face:
+        click.echo(f"No face detected in {stats.no_face} images", err=True)
+    if stats.failed:
+        click.echo(f"Failed to process {stats.failed} images", err=True)
 
 
 @main.command("compare")

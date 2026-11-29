@@ -6,6 +6,7 @@
 - `src/doppelsort/cli.py` contains the Click commands and face-indexing, comparison, and SQLite operations. Keep CLI changes consistent across command help, output, and the underlying functions.
 - The SQLite index stores L2-normalized `float32` face embeddings as BLOBs, with image and face metadata. Scanning computes a SHA-256 content hash and skips exact duplicate images before DeepFace extraction; multi-directory scans commit after each directory.
 - Matching uses cosine similarity and a per-model cosine-distance threshold (see `MODEL_COSINE_DISTANCE_THRESHOLDS`). Single-subject commands (`compare`, `match`) use the largest detected face; `scan` indexes every detected face.
+- `scan` returns a `ScanStats` object counting indexed faces, skipped duplicates, images without a detected face, and extraction failures. Log per-image failures at `WARNING` and report aggregate counts in the CLI, keeping the existing `Indexed N faces` line stable.
 - See [README.md](README.md) for installation, command usage, score semantics, and database details. Update it when user-facing behavior or commands change.
 
 ## Environment and dependencies

@@ -104,6 +104,11 @@ before DeepFace extraction, including copies already present in the index when
 using `--append`. Perceptual hashes are stored as metadata; they are not
 currently used to skip near-duplicate images.
 
+After each run the scan command prints the number of indexed faces and, when
+applicable, counts of skipped duplicate images, images with no detected face,
+and images that failed during extraction. Per-image extraction failures are also
+logged at `WARNING`.
+
 `--overwrite` is the default and clears existing face and image rows before
 scanning. Use `--append` to preserve the index. When scanning multiple
 directories, each directory is committed after it completes, so earlier
