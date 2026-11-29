@@ -187,6 +187,11 @@ identity-confidence estimates.
 distance upward. Add `--json` to either command for a JSON array of result
 objects; JSON results include `is_match` as a boolean.
 
+SQLite-backed `match` loads all embeddings into one NumPy matrix and scores
+them with a single vectorized operation before selecting the top rows, so
+ranking does not loop over faces in Python. A synthetic benchmark is available
+at `benchmarks/benchmark_match.py`.
+
 ## Match a source portrait against the index
 
 ```bash

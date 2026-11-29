@@ -465,21 +465,25 @@ def index_target_directories(
         conn.close()
 
 
-def _load_db_faces(db_path: Path) -> list[dict[str, Any]]:
+def _load_db_face_matrix(
+    db_path: Path,
+) -> tuple[np.ndarray, list[int], list[str], list[dict[str, Any]]]:
     if not db_path.exists():
         raise FileNotFoundError(f"Face database not found: {db_path}")
 
     conn = sqlite3.connect(db_path)
     try:
         rows = conn.execute(
-            "SELECT id, image_path, bbox, embedding, embedding_norm FROM faces"
+            "SELECT id, image_path, bbox, embedding FROM faces"
         ).fetchall()
     finally:
         conn.close()
 
-    faces: list[dict[str, Any]] = []
-    for row in rows:
-        record_id, image_path, bbox_json, embedding_blob, embedding_norm = row
+    embeddings: list[np.ndarray] = []
+    record_ids: list[int] = []
+    paths: list[str] = []
+    bboxes: list[dict[str, Any]] = []
+    for record_id, image_path, bbox_json, embedding_blob in rows:
         if not embedding_blob:
             continue
 
@@ -487,17 +491,18 @@ def _load_db_faces(db_path: Path) -> list[dict[str, Any]]:
         if arr.size == 0:
             continue
 
-        faces.append(
-            {
-                "id": record_id,
-                "path": image_path,
-                "bbox": json_module.loads(bbox_json) if bbox_json else {},
-                "embedding": arr.astype(np.float32),
-                "embedding_norm": float(embedding_norm) if embedding_norm is not None else float(np.linalg.norm(arr)),
-            }
-        )
+        embeddings.append(np.asarray(arr, dtype=np.float32))
+        record_ids.append(int(record_id))
+        paths.append(str(image_path))
+        bboxes.append(json_module.loads(bbox_json) if bbox_json else {})
 
-    return faces
+    if not embeddings:
+        return np.empty((0, 0), dtype=np.float32), [], [], []
+
+    matrix = np.vstack(embeddings)
+    norms = np.linalg.norm(matrix, axis=1, keepdims=True)
+    norms[norms == 0.0] = 1.0
+    return (matrix / norms).astype(np.float32), record_ids, paths, bboxes
 
 
 def _to_similarity_percent(similarity: float) -> float:
@@ -580,33 +585,46 @@ def match_source_to_db(
             f"Index embeddings have dimension {indexed_dim}, but model '{model_name}' produced "
             f"{int(np.asarray(source_embedding).shape[0])}."
         )
-    db_faces = _load_db_faces(db_path)
-    if not db_faces:
+    matrix, record_ids, paths, bboxes = _load_db_face_matrix(db_path)
+    if matrix.size == 0:
         raise ValueError(f"No face embeddings were found in the SQLite database: {db_path}")
 
+    source_vector = _normalize_embedding(np.asarray(source_embedding, dtype=np.float32))
+    if matrix.shape[1] != source_vector.shape[0]:
+        raise ValueError(
+            f"Index embeddings have dimension {matrix.shape[1]}, but model '{model_name}' produced "
+            f"{source_vector.shape[0]}."
+        )
+
+    with np.errstate(all="ignore"):
+        similarities = matrix @ source_vector
+    np.clip(similarities, -1.0, 1.0, out=similarities)
+    distances = 1.0 - similarities
+
+    normalized_sort = sort_by.lower()
+    if normalized_sort not in {"similarity", "distance"}:
+        raise ValueError("sort_by must be either 'similarity' or 'distance'")
+    if normalized_sort == "distance":
+        order = np.lexsort((-similarities, distances))
+    else:
+        order = np.lexsort((distances, -similarities))
+
     scored_matches: list[dict[str, object]] = []
-    for record in db_faces:
-        candidate_embedding = record["embedding"]
-        distance, similarity = _score_embeddings(source_embedding, candidate_embedding)
+    for index in order[:top_n]:
+        position = int(index)
+        distance = float(distances[position])
+        similarity = float(similarities[position])
         scored_matches.append(
             {
-                "id": record["id"],
-                "path": record["path"],
-                "bbox": record["bbox"],
+                "id": record_ids[position],
+                "path": paths[position],
+                "bbox": bboxes[position],
                 "distance": _to_distance_percent(similarity),
                 "similarity": _to_similarity_percent(similarity),
                 "is_match": bool(distance <= match_threshold),
-                "_raw_distance": distance,
-                "_raw_similarity": similarity,
             }
         )
-
-    scored_matches = _sort_match_rows(scored_matches, sort_by)
-
-    for item in scored_matches:
-        item.pop("_raw_distance", None)
-        item.pop("_raw_similarity", None)
-    return scored_matches[:top_n]
+    return scored_matches
 
 
 def find_top_matches(

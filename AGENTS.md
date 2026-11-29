@@ -9,7 +9,7 @@
 - `scan` returns a `ScanStats` object counting indexed faces, skipped duplicates, images without a detected face, and extraction failures. Log per-image failures at `WARNING` and report aggregate counts in the CLI, keeping the existing `Indexed N faces` line stable.
 - `db info` and `db optimize` share `_dedupe_key_expression`. Keep `duplicate_groups` (group count) and `duplicate_rows` (excess rows) distinct and consistent with the rows `optimize_db` removes. Rows with a `NULL` content hash group by `image_path`.
 - `scan` records `model_name` and `embedding_dim` in the `index_meta` table. `match` must reject an index built with a different model or embedding dimension, while still reading legacy indexes that have no `index_meta` table.
-- See [README.md](README.md) for installation, command usage, score semantics, and database details. Update it when user-facing behavior or commands change.
+- `match` loads embeddings into a single `(N, D)` matrix and scores them with one vectorized NumPy operation, then selects the top rows with a stable lexicographic sort. Do not reintroduce a per-face Python scoring loop. Benchmark changes with `benchmarks/benchmark_match.py`.
 
 ## Environment and dependencies
 
