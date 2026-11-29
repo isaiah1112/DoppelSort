@@ -112,6 +112,7 @@ Potential additions once the scoring contract is stable:
   per-face Python scoring loops.
 - Benchmark matching changes with `benchmarks/benchmark_match.py` and validate
   threshold changes with `benchmarks/evaluate_pairs.py`.
-- Update `README.md`, `AGENTS.md`, and `CHANGELOG.md` with every user-facing
-  change, and keep CLI help, defaults, and docs aligned.
+- Update `README.md`, `AGENTS.md`, and `docs/` with every user-facing change,
+  and keep CLI help, defaults, and docs aligned. Use Conventional Commit PR
+  titles; Release Please writes `CHANGELOG.md` and version bumps.
 - Do not claim GPU or backend speedups without benchmark evidence.

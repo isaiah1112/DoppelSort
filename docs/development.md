@@ -48,8 +48,8 @@ uv run mkdocs build --strict
 
 Documentation sources live in `docs/`, with navigation and theme settings in
 `mkdocs.yml`. Update the relevant page when CLI options, defaults, output, or
-schema behavior change. Record user-facing changes in `CHANGELOG.md` under
-`Unreleased` using Keep a Changelog categories.
+schema behavior change. Release Please generates `CHANGELOG.md` from
+Conventional Commit PR titles, so do not hand-edit release sections.
 
 ## Publishing docs
 
@@ -68,9 +68,30 @@ repository ruleset for `main` to require pull requests and the
 `Test (Python 3.12, Ubuntu)` status check, and to block force pushes and branch
 deletion.
 
-Releases use semantic versions and tags in the form `vMAJOR.MINOR.PATCH`.
-Update the version in `pyproject.toml`, regenerate `uv.lock`, and merge the
-release pull request. Create the matching tag on the resulting `main` commit. A
-workflow checks the tag against the project version, builds the distributions,
-and opens a draft GitHub Release with generated notes. Review the draft before
-publishing.
+Releases are automated with
+[Release Please](https://github.com/googleapis/release-please). Use
+[Conventional Commit](https://www.conventionalcommits.org/) PR titles and squash
+merges; the `Conventional PR title` check rejects titles outside the configured
+types. Dependabot PRs labeled `dependencies` are exempt from the title check.
+
+The release flow is:
+
+1. A `feat:`, `fix:`, `perf:`, or `deps:` change lands on `main`.
+2. Release Please opens or updates a `chore(main): release X.Y.Z` PR that bumps
+   `pyproject.toml`, `uv.lock`, `.release-please-manifest.json`, and
+   `CHANGELOG.md`.
+3. CI runs on the release PR. Merge it once checks pass.
+4. Release Please creates tag `vX.Y.Z` and the GitHub Release using the
+   changelog sections in `release-please-config.json`.
+5. The same workflow builds the sdist and wheel, then attaches them to the
+   release.
+
+Below 1.0, `bump-minor-pre-major` and `bump-patch-for-minor-pre-major` are
+enabled: a breaking change bumps the minor version, and a feature bumps the
+patch version. Do not create release tags or edit the version by hand.
+
+By default Release Please uses `GITHUB_TOKEN`, so its release PR does not
+trigger other workflows. To run normal CI on release PRs, create a fine-grained
+personal access token with **Contents** and **Pull requests** write access and
+store it as the `RELEASE_PLEASE_TOKEN` repository secret. Without the secret,
+`main` still runs CI after the release PR merges.

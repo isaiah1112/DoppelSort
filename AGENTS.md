@@ -53,7 +53,7 @@ notes in `docs/development.md`, and the README link aligned.
 ## Conventions
 
 - Keep implementation in the existing `src/doppelsort/` package and follow its type annotations and `Path`-based file handling.
-- Record user-facing changes in `CHANGELOG.md` under `Unreleased` using Keep a Changelog categories. Release headings use the project version.
+- Releases use Release Please with Conventional Commit PR titles and squash merges. Do not bump `pyproject.toml` or edit release sections in `CHANGELOG.md` by hand; Release Please updates the version, `uv.lock`, manifest, changelog, tag, and GitHub Release. Keep `release-please-config.json`, `.release-please-manifest.json`, and `.github/workflows/release-please.yml` aligned.
 - Pre-commit runs Ruff, trailing-whitespace, end-of-file, and YAML/TOML checks; keep `.pre-commit-config.yaml` aligned with the tooling documented in the README and the Ruff version in `pyproject.toml`.
 - Package metadata declares the MIT license from `LICENSE`, a 3.12-only Python requirement, and project URLs; keep it consistent with the repository remote and release notes.
 - Preserve SQLite compatibility with existing index files when changing schemas or queries.
