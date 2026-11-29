@@ -79,6 +79,7 @@ def _index_target_directory_into_conn(
         for image_path, content_hash, perceptual_hash, file_stat in progress:
             if file_stat.st_size == 0:
                 stats.failed += 1
+                stats.errors.append(f"{image_path}: empty image file")
                 logger.warning("Skipping empty image file: %s", image_path)
                 continue
 
@@ -131,6 +132,7 @@ def _index_target_directory_into_conn(
                 )
             except Exception as exc:
                 stats.failed += 1
+                stats.errors.append(f"{image_path}: {exc}")
                 logger.warning("Failed to extract faces from %s: %s", image_path, exc)
                 continue
 

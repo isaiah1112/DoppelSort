@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 SUPPORTED_IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".bmp", ".webp"}
 
@@ -28,6 +28,7 @@ class ScanStats:
     skipped_near_duplicate: int = 0
     no_face: int = 0
     failed: int = 0
+    errors: list[str] = field(default_factory=list)
 
     def __add__(self, other: "ScanStats") -> "ScanStats":
         return ScanStats(
@@ -36,4 +37,5 @@ class ScanStats:
             skipped_near_duplicate=self.skipped_near_duplicate + other.skipped_near_duplicate,
             no_face=self.no_face + other.no_face,
             failed=self.failed + other.failed,
+            errors=self.errors + other.errors,
         )

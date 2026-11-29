@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json as json_module
+import logging
 from pathlib import Path
 
 import click
@@ -37,9 +38,14 @@ def _warn_if_cpu_only() -> None:
     context_settings={"help_option_names": ["-h", "--help"]},
     help="Match a source portrait against indexed candidate faces or build a face index from a target directory.",
 )
-def main() -> None:
+@click.option("-v", "--verbose", is_flag=True, help="Enable debug logging.")
+@click.option("-q", "--quiet", is_flag=True, help="Only log errors.")
+def main(verbose: bool, quiet: bool) -> None:
     """CLI entry point for indexing and matching portraits."""
-    return
+    if verbose and quiet:
+        raise click.UsageError("--verbose and --quiet are mutually exclusive.")
+    level = logging.DEBUG if verbose else logging.ERROR if quiet else logging.WARNING
+    logging.basicConfig(level=level, format="%(levelname)s %(name)s: %(message)s")
 
 
 @main.group("db")
@@ -131,6 +137,7 @@ def db_optimize(db_path: Path) -> None:
     type=click.IntRange(1, 32),
     help="Number of threads used to hash images before inference.",
 )
+@click.option("--json", "as_json", is_flag=True, help="Print a machine-readable scan report and suppress human output.")
 def scan(
     target_dirs: tuple[Path, ...],
     db_path: Path,
@@ -139,6 +146,7 @@ def scan(
     overwrite: bool,
     near_duplicate_threshold: int,
     workers: int,
+    as_json: bool,
 ) -> None:
     """Scan one or more directories of portraits and create or extend a SQLite face index."""
     _warn_if_cpu_only()
@@ -157,6 +165,24 @@ def scan(
         )
     except (FileNotFoundError, NotADirectoryError, ValueError) as exc:
         raise click.ClickException(str(exc)) from exc
+
+    if as_json:
+        click.echo(
+            json_module.dumps(
+                {
+                    "db_path": str(db_path),
+                    "model_name": model_name,
+                    "indexed": stats.indexed,
+                    "skipped_duplicate": stats.skipped_duplicate,
+                    "skipped_near_duplicate": stats.skipped_near_duplicate,
+                    "no_face": stats.no_face,
+                    "failed": stats.failed,
+                    "errors": stats.errors,
+                },
+                sort_keys=True,
+            )
+        )
+        return
 
     click.echo(f"Indexed {stats.indexed} faces into {db_path}")
     if stats.skipped_duplicate:

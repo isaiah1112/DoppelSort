@@ -70,6 +70,10 @@ Release with generated release notes. Review the draft before publishing.
 uv run doppelsort --help
 ```
 
+Global options: `-v/--verbose` enables debug logging and `-q/--quiet` limits
+logging to errors. Log output goes to stderr so it does not mix with command
+results.
+
 Available commands:
 
 - `scan`: scan one or more directories and build or extend a SQLite face index while skipping exact duplicate images before DeepFace runs
@@ -97,6 +101,7 @@ Options:
 - `--append / --overwrite`: append to the existing index (default) or explicitly clear it before scanning
 - `--near-duplicate-threshold`: skip images whose 64-bit perceptual hash is within N bits of an indexed image (default: `0`, disabled)
 - `--workers`: threads used to hash images before serial DeepFace inference (default: `4`)
+- `--json`: emit a machine-readable report with counts and per-file errors on stdout
 
 The scan command indexes every detected face in each supported image (`.png`,
 `.jpg`, `.jpeg`, `.bmp`, or `.webp`), searching each target directory
@@ -113,7 +118,9 @@ DeepFace reuses its loaded model within the scan process.
 
 After each run the scan command prints the number of indexed faces and, when
 applicable, counts of skipped duplicate and near-duplicate images, images with
-no detected face, and images that failed during extraction. Per-image extraction failures are also
+no detected face, and images that failed during extraction. `--json` replaces
+the human summary with a JSON object containing the same counts plus an
+`errors` array of per-file failure messages. Per-image extraction failures are also
 logged at `WARNING`.
 
 Scans append by default and preserve existing face and image rows. Pass

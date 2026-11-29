@@ -268,6 +268,24 @@ def test_warns_when_tensorflow_is_cpu_only(monkeypatch, tmp_path) -> None:
     assert "GPU" in result.output
 
 
+def test_scan_json_reports_counts_and_errors(tmp_path) -> None:
+    target_dir = tmp_path / "targets"
+    target_dir.mkdir()
+    (target_dir / "empty.jpg").write_bytes(b"")
+
+    db_path = tmp_path / "faces.db"
+    result = CliRunner().invoke(
+        main,
+        ["scan", str(target_dir), "--db-path", str(db_path), "--json"],
+    )
+
+    assert result.exit_code == 0
+    report = json.loads(next(line for line in result.output.splitlines() if line.startswith("{")))
+    assert report["failed"] == 1
+    assert report["indexed"] == 0
+    assert report["errors"] == [f"{target_dir / 'empty.jpg'}: empty image file"]
+
+
 def test_list_candidate_images_skips_hidden_paths_and_symlink_loops(tmp_path) -> None:
     from doppelsort.embeddings import _list_candidate_images
 
