@@ -11,7 +11,7 @@ import numpy as np
 
 from . import embeddings
 from .db import _create_face_index_db, _read_index_meta, _write_index_meta
-from .hashing import _compute_content_hash, _compute_perceptual_hash
+from .hashing import _compute_content_hash, _compute_perceptual_hash, _perceptual_hash_distance
 from .models import ScanStats
 
 logger = logging.getLogger(__name__)
@@ -23,6 +23,7 @@ def _index_target_directory_into_conn(
     *,
     model_name: str,
     detector_backend: str,
+    near_duplicate_threshold: int = 0,
 ) -> ScanStats:
     if not target_dir.exists():
         raise FileNotFoundError(f"Target directory not found: {target_dir}")
@@ -41,13 +42,21 @@ def _index_target_directory_into_conn(
             "Rescan with --overwrite or use the model that created the index."
         )
     embedding_dim = int(meta["embedding_dim"]) if meta.get("embedding_dim") else None
+    known_perceptual_hashes = [
+        str(row[0])
+        for row in conn.execute(
+            "SELECT perceptual_hash FROM images WHERE perceptual_hash IS NOT NULL"
+        ).fetchall()
+    ]
 
     stats = ScanStats()
     pending_face_rows: list[tuple[str, str, bytes, float, int, str | None, str | None, int | None]] = []
     with click.progressbar(candidates, label=f"Indexing {target_dir.name}") as progress:
         for image_path in progress:
             content_hash = _compute_content_hash(image_path)
-            perceptual_hash = _compute_perceptual_hash(image_path)
+            perceptual_hash = (
+                _compute_perceptual_hash(image_path) if near_duplicate_threshold else None
+            )
             file_stat = image_path.stat()
 
             existing_image = conn.execute(
@@ -56,6 +65,13 @@ def _index_target_directory_into_conn(
             ).fetchone()
             if content_hash and existing_image is not None:
                 stats.skipped_duplicate += 1
+                continue
+
+            if perceptual_hash and any(
+                _perceptual_hash_distance(perceptual_hash, known) <= near_duplicate_threshold
+                for known in known_perceptual_hashes
+            ):
+                stats.skipped_near_duplicate += 1
                 continue
 
             conn.execute(
@@ -78,6 +94,8 @@ def _index_target_directory_into_conn(
                     int(file_stat.st_mtime),
                 ),
             )
+            if perceptual_hash:
+                known_perceptual_hashes.append(perceptual_hash)
             image_row = conn.execute(
                 "SELECT id FROM images WHERE image_path = ? LIMIT 1",
                 (str(image_path),),
@@ -153,6 +171,7 @@ def index_target_directory(
     model_name: str = "ArcFace",
     detector_backend: str = "retinaface",
     overwrite: bool = True,
+    near_duplicate_threshold: int = 0,
 ) -> ScanStats:
     conn = _create_face_index_db(db_path, overwrite=overwrite)
     try:
@@ -161,6 +180,7 @@ def index_target_directory(
             target_dir,
             model_name=model_name,
             detector_backend=detector_backend,
+            near_duplicate_threshold=near_duplicate_threshold,
         )
         conn.commit()
         return stats
@@ -174,6 +194,7 @@ def index_target_directories(
     model_name: str = "ArcFace",
     detector_backend: str = "retinaface",
     overwrite: bool = True,
+    near_duplicate_threshold: int = 0,
 ) -> ScanStats:
     if not target_dirs:
         raise ValueError("At least one target directory is required.")
@@ -187,6 +208,7 @@ def index_target_directories(
                 target_dir,
                 model_name=model_name,
                 detector_backend=detector_backend,
+                near_duplicate_threshold=near_duplicate_threshold,
             )
             conn.commit()
         return stats

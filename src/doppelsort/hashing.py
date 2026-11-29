@@ -29,5 +29,9 @@ def _compute_perceptual_hash(image_path: Path) -> str | None:
 
     mean_value = float(pixels.mean())
     bits = (pixels > mean_value).astype(np.uint8).flatten()
-    hash_value = int("".join(str(bit) for bit in bits), 2)
-    return f"{hash_value:064x}"
+    packed = np.packbits(bits).tobytes()
+    return f"{int.from_bytes(packed, 'big'):064x}"
+
+
+def _perceptual_hash_distance(left: str, right: str) -> int:
+    return int(left, 16).__xor__(int(right, 16)).bit_count()

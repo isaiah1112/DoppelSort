@@ -95,18 +95,20 @@ Options:
 - `--model-name`: DeepFace embedding model (default: `ArcFace`)
 - `--detector-backend`: face detection backend (default: `retinaface`; choices: `retinaface`, `mtcnn`, `opencv`, `ssd`, `dlib`, `mediapipe`)
 - `--overwrite / --append`: clear the database before indexing or append to the existing database
+- `--near-duplicate-threshold`: skip images whose 64-bit perceptual hash is within N bits of an indexed image (default: `0`, disabled)
 
 The scan command indexes every detected face in each supported image (`.png`,
 `.jpg`, `.jpeg`, `.bmp`, or `.webp`), searching each target directory
 recursively. It computes a SHA-256 `content_hash` and records a lightweight
 perceptual hash when possible. Files with identical content hashes are skipped
 before DeepFace extraction, including copies already present in the index when
-using `--append`. Perceptual hashes are stored as metadata; they are not
-currently used to skip near-duplicate images.
+using `--append`. Set `--near-duplicate-threshold` to a small Hamming distance
+(for example `6`) to skip visually similar images as well; the perceptual hash
+is only computed when this option is enabled.
 
 After each run the scan command prints the number of indexed faces and, when
-applicable, counts of skipped duplicate images, images with no detected face,
-and images that failed during extraction. Per-image extraction failures are also
+applicable, counts of skipped duplicate and near-duplicate images, images with
+no detected face, and images that failed during extraction. Per-image extraction failures are also
 logged at `WARNING`.
 
 `--overwrite` is the default and clears existing face and image rows before

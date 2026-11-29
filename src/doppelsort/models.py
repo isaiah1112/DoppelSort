@@ -25,6 +25,7 @@ DEFAULT_MATCH_THRESHOLD = 0.68
 class ScanStats:
     indexed: int = 0
     skipped_duplicate: int = 0
+    skipped_near_duplicate: int = 0
     no_face: int = 0
     failed: int = 0
 
@@ -32,6 +33,7 @@ class ScanStats:
         return ScanStats(
             indexed=self.indexed + other.indexed,
             skipped_duplicate=self.skipped_duplicate + other.skipped_duplicate,
+            skipped_near_duplicate=self.skipped_near_duplicate + other.skipped_near_duplicate,
             no_face=self.no_face + other.no_face,
             failed=self.failed + other.failed,
         )

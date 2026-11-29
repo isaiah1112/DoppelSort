@@ -598,6 +598,38 @@ def test_scan_sets_schema_version_and_constraints(tmp_path, monkeypatch) -> None
     conn.close()
 
 
+def test_scan_skips_near_duplicate_images_when_threshold_set(tmp_path, monkeypatch) -> None:
+    target_dir = tmp_path / "targets"
+    target_dir.mkdir()
+    for name in ("a.jpg", "b.jpg", "c.jpg"):
+        (target_dir / name).write_bytes(name.encode())
+
+    perceptual_hashes = {
+        "a.jpg": "0" * 64,
+        "b.jpg": "0" * 63 + "1",
+        "c.jpg": "f" * 64,
+    }
+    monkeypatch.setattr("doppelsort.indexing._compute_content_hash", lambda path: path.name)
+    monkeypatch.setattr("doppelsort.indexing._compute_perceptual_hash", lambda path: perceptual_hashes[path.name])
+    face = {"embedding": np.array([1.0, 0.0, 0.0], dtype=np.float32), "bbox": {"x": 0, "y": 0, "w": 1, "h": 1}}
+    monkeypatch.setattr("doppelsort.embeddings._extract_face_entries", lambda *args, **kwargs: [face])
+
+    db_path = tmp_path / "faces.db"
+    runner = CliRunner()
+    result = runner.invoke(
+        main,
+        ["scan", str(target_dir), "--db-path", str(db_path), "--near-duplicate-threshold", "2"],
+    )
+
+    assert result.exit_code == 0
+    assert "Indexed 2 faces" in result.output
+    assert "Skipped 1 near-duplicate images" in result.output
+
+    conn = sqlite3.connect(db_path)
+    assert conn.execute("SELECT COUNT(*) FROM images").fetchone()[0] == 2
+    conn.close()
+
+
 def test_match_supports_distance_sorting(tmp_path, monkeypatch) -> None:
     source_path = tmp_path / "source.jpg"
     source_path.write_bytes(b"source")

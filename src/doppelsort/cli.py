@@ -117,12 +117,20 @@ def db_optimize(db_path: Path) -> None:
     show_default=True,
     help="Clear the existing index before scanning or append new faces to the database.",
 )
+@click.option(
+    "--near-duplicate-threshold",
+    default=0,
+    show_default=True,
+    type=click.IntRange(0, 64),
+    help="Skip images whose perceptual hash is within N bits of an indexed image. 0 disables the check.",
+)
 def scan(
     target_dirs: tuple[Path, ...],
     db_path: Path,
     model_name: str,
     detector_backend: str,
     overwrite: bool,
+    near_duplicate_threshold: int,
 ) -> None:
     """Scan one or more directories of portraits and create or extend a SQLite face index."""
     _warn_if_cpu_only()
@@ -136,6 +144,7 @@ def scan(
             model_name=model_name,
             detector_backend=detector_backend,
             overwrite=overwrite,
+            near_duplicate_threshold=near_duplicate_threshold,
         )
     except (FileNotFoundError, NotADirectoryError, ValueError) as exc:
         raise click.ClickException(str(exc)) from exc
@@ -143,6 +152,8 @@ def scan(
     click.echo(f"Indexed {stats.indexed} faces into {db_path}")
     if stats.skipped_duplicate:
         click.echo(f"Skipped {stats.skipped_duplicate} duplicate images")
+    if stats.skipped_near_duplicate:
+        click.echo(f"Skipped {stats.skipped_near_duplicate} near-duplicate images")
     if stats.no_face:
         click.echo(f"No face detected in {stats.no_face} images", err=True)
     if stats.failed:
