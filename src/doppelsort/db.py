@@ -9,6 +9,107 @@ import numpy as np
 
 from .embeddings import _deserialize_embedding
 
+SCHEMA_VERSION = 2
+
+
+def _create_faces_table(conn: sqlite3.Connection) -> None:
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS faces (
+            id INTEGER PRIMARY KEY,
+            image_path TEXT NOT NULL,
+            bbox TEXT NOT NULL,
+            embedding BLOB NOT NULL,
+            embedding_norm REAL,
+            timestamp INTEGER NOT NULL,
+            content_hash TEXT,
+            perceptual_hash TEXT,
+            image_id INTEGER
+        )
+        """
+    )
+
+
+def _create_faces_table_v2(conn: sqlite3.Connection) -> None:
+    conn.execute(
+        """
+        CREATE TABLE faces (
+            id INTEGER PRIMARY KEY,
+            image_path TEXT NOT NULL,
+            bbox TEXT NOT NULL,
+            embedding BLOB NOT NULL,
+            embedding_norm REAL,
+            timestamp INTEGER NOT NULL,
+            content_hash TEXT,
+            perceptual_hash TEXT,
+            image_id INTEGER REFERENCES images(id) ON DELETE CASCADE,
+            UNIQUE(image_id, embedding)
+        )
+        """
+    )
+
+
+def _create_face_indexes(conn: sqlite3.Connection) -> None:
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_faces_image_path ON faces(image_path)")
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_faces_content_hash ON faces(content_hash)")
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_faces_perceptual_hash ON faces(perceptual_hash)")
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_faces_image_id ON faces(image_id)")
+
+
+def _read_schema_version(conn: sqlite3.Connection) -> int:
+    return int(conn.execute("PRAGMA user_version").fetchone()[0])
+
+
+def _migrate_duplicate_rows(conn: sqlite3.Connection) -> None:
+    dedupe_key = _dedupe_key_expression(
+        {row[1] for row in conn.execute("PRAGMA table_info(faces)").fetchall()}
+    )
+    conn.execute(
+        f"""
+        DELETE FROM faces
+        WHERE id IN (
+            SELECT id FROM (
+                SELECT id, ROW_NUMBER() OVER (
+                    PARTITION BY {dedupe_key}, embedding ORDER BY id
+                ) AS row_number
+                FROM faces
+            )
+            WHERE row_number > 1
+        )
+        """
+    )
+
+
+def _migrate_faces_to_v2(conn: sqlite3.Connection) -> None:
+    _migrate_duplicate_rows(conn)
+    conn.execute("ALTER TABLE faces RENAME TO faces_legacy")
+    _create_faces_table_v2(conn)
+    conn.execute(
+        """
+        INSERT OR IGNORE INTO faces (
+            id, image_path, bbox, embedding, embedding_norm, timestamp,
+            content_hash, perceptual_hash, image_id
+        )
+        SELECT
+            id, image_path, bbox, embedding, embedding_norm, timestamp,
+            content_hash, perceptual_hash,
+            CASE WHEN image_id IN (SELECT id FROM images) THEN image_id ELSE NULL END
+        FROM faces_legacy
+        """
+    )
+    conn.execute("DROP TABLE faces_legacy")
+    _create_face_indexes(conn)
+
+
+def _migrate_schema(conn: sqlite3.Connection) -> None:
+    conn.execute("PRAGMA foreign_keys=ON")
+    _ensure_image_schema(conn)
+    _ensure_face_schema(conn)
+    _ensure_index_meta_schema(conn)
+    if _read_schema_version(conn) < 2:
+        _migrate_faces_to_v2(conn)
+        conn.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
+
 
 def _ensure_image_schema(conn: sqlite3.Connection) -> None:
     tables = {row[0] for row in conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()}
@@ -44,6 +145,7 @@ def _ensure_image_schema(conn: sqlite3.Connection) -> None:
 
 
 def _ensure_face_schema(conn: sqlite3.Connection) -> None:
+    _create_faces_table(conn)
     columns = {row[1] for row in conn.execute("PRAGMA table_info(faces)").fetchall()}
     if "content_hash" not in columns:
         conn.execute("ALTER TABLE faces ADD COLUMN content_hash TEXT")
@@ -51,10 +153,7 @@ def _ensure_face_schema(conn: sqlite3.Connection) -> None:
         conn.execute("ALTER TABLE faces ADD COLUMN perceptual_hash TEXT")
     if "image_id" not in columns:
         conn.execute("ALTER TABLE faces ADD COLUMN image_id INTEGER")
-    conn.execute("CREATE INDEX IF NOT EXISTS idx_faces_image_path ON faces(image_path)")
-    conn.execute("CREATE INDEX IF NOT EXISTS idx_faces_content_hash ON faces(content_hash)")
-    conn.execute("CREATE INDEX IF NOT EXISTS idx_faces_perceptual_hash ON faces(perceptual_hash)")
-    conn.execute("CREATE INDEX IF NOT EXISTS idx_faces_image_id ON faces(image_id)")
+    _create_face_indexes(conn)
 
 
 def _ensure_index_meta_schema(conn: sqlite3.Connection) -> None:
@@ -94,28 +193,12 @@ def _create_face_index_db(db_path: Path, *, overwrite: bool = False) -> sqlite3.
     db_path.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(db_path)
     conn.execute("PRAGMA journal_mode=WAL")
-    conn.execute(
-        """
-        CREATE TABLE IF NOT EXISTS faces (
-            id INTEGER PRIMARY KEY,
-            image_path TEXT NOT NULL,
-            bbox TEXT NOT NULL,
-            embedding BLOB NOT NULL,
-            embedding_norm REAL,
-            timestamp INTEGER NOT NULL,
-            content_hash TEXT,
-            perceptual_hash TEXT,
-            image_id INTEGER
-        )
-        """
-    )
-    _ensure_image_schema(conn)
-    _ensure_face_schema(conn)
-    _ensure_index_meta_schema(conn)
+    _migrate_schema(conn)
     if overwrite:
         conn.execute("DELETE FROM faces")
         conn.execute("DELETE FROM images")
         conn.execute("DELETE FROM index_meta")
+    conn.commit()
     return conn
 
 

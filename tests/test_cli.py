@@ -559,10 +559,11 @@ def test_scan_inserts_faces_across_batch_threshold(tmp_path, monkeypatch) -> Non
     target_dir = tmp_path / "targets"
     target_dir.mkdir()
     (target_dir / "many-faces.jpg").write_bytes(b"many-faces")
-    faces = [
-        {"embedding": np.array([float(index), 0.0, 0.0], dtype=np.float32), "bbox": {"x": index, "y": 0, "w": 1, "h": 1}}
-        for index in range(128)
-    ]
+    faces = []
+    for index in range(128):
+        embedding = np.zeros(128, dtype=np.float32)
+        embedding[index] = 1.0
+        faces.append({"embedding": embedding, "bbox": {"x": index, "y": 0, "w": 1, "h": 1}})
     monkeypatch.setattr("doppelsort.embeddings._extract_face_entries", lambda *args, **kwargs: faces)
 
     db_path = tmp_path / "faces.db"
@@ -576,6 +577,25 @@ def test_scan_inserts_faces_across_batch_threshold(tmp_path, monkeypatch) -> Non
     count = conn.execute("SELECT COUNT(*) FROM faces").fetchone()[0]
     conn.close()
     assert count == 128
+
+
+def test_scan_sets_schema_version_and_constraints(tmp_path, monkeypatch) -> None:
+    target_dir = tmp_path / "targets"
+    target_dir.mkdir()
+    (target_dir / "face.jpg").write_bytes(b"face")
+    face = {"embedding": np.array([1.0, 0.0, 0.0], dtype=np.float32), "bbox": {"x": 0, "y": 0, "w": 1, "h": 1}}
+    monkeypatch.setattr("doppelsort.embeddings._extract_face_entries", lambda *args, **kwargs: [face])
+
+    db_path = tmp_path / "faces.db"
+    runner = CliRunner()
+    result = runner.invoke(main, ["scan", str(target_dir), "--db-path", str(db_path)])
+    assert result.exit_code == 0
+
+    conn = sqlite3.connect(db_path)
+    assert conn.execute("PRAGMA user_version").fetchone()[0] == 2
+    assert any(row[2] == "images" for row in conn.execute("PRAGMA foreign_key_list(faces)").fetchall())
+    assert any(row[2] == 1 and row[3] == "u" for row in conn.execute("PRAGMA index_list(faces)").fetchall())
+    conn.close()
 
 
 def test_match_supports_distance_sorting(tmp_path, monkeypatch) -> None:
