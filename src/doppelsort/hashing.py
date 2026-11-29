@@ -16,12 +16,13 @@ def _compute_content_hash(image_path: Path) -> str:
 
 def _compute_perceptual_hash(image_path: Path) -> str | None:
     try:
-        from PIL import Image
+        from PIL import Image, ImageOps
     except Exception:
         return None
 
     try:
         with Image.open(image_path) as image:
+            image = ImageOps.exif_transpose(image)
             image = image.convert("L").resize((8, 8), getattr(Image, "Resampling", Image).LANCZOS)
             pixels = np.asarray(image, dtype=np.float32)
     except Exception:

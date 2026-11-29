@@ -268,6 +268,43 @@ def test_warns_when_tensorflow_is_cpu_only(monkeypatch, tmp_path) -> None:
     assert "GPU" in result.output
 
 
+def test_list_candidate_images_skips_hidden_paths_and_symlink_loops(tmp_path) -> None:
+    from doppelsort.embeddings import _list_candidate_images
+
+    visible = tmp_path / "visible"
+    nested = visible / "nested"
+    hidden = tmp_path / ".hidden"
+    nested.mkdir(parents=True)
+    hidden.mkdir()
+    (visible / "a.jpg").write_bytes(b"a")
+    (nested / "b.PNG").write_bytes(b"b")
+    (hidden / "c.jpg").write_bytes(b"c")
+    (visible / ".hidden.jpg").write_bytes(b"d")
+    (nested / "loop").symlink_to(tmp_path, target_is_directory=True)
+
+    assert _list_candidate_images(tmp_path) == [visible / "a.jpg", nested / "b.PNG"]
+
+
+def test_scan_counts_empty_files_as_failures(tmp_path, monkeypatch) -> None:
+    target_dir = tmp_path / "targets"
+    target_dir.mkdir()
+    (target_dir / "empty.jpg").write_bytes(b"")
+    monkeypatch.setattr(
+        "doppelsort.embeddings._extract_face_entries",
+        lambda *args, **kwargs: pytest.fail("empty files should not reach extraction"),
+    )
+
+    db_path = tmp_path / "faces.db"
+    result = CliRunner().invoke(main, ["scan", str(target_dir), "--db-path", str(db_path)])
+
+    assert result.exit_code == 0
+    assert "Indexed 0 faces" in result.output
+    assert "Failed to process 1 images" in result.output
+    conn = sqlite3.connect(db_path)
+    assert conn.execute("SELECT COUNT(*) FROM images").fetchone()[0] == 0
+    conn.close()
+
+
 def test_scan_defaults_to_append_instead_of_clearing(tmp_path, monkeypatch) -> None:
     target_dir_1 = tmp_path / "first"
     target_dir_2 = tmp_path / "second"

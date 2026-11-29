@@ -100,7 +100,9 @@ Options:
 
 The scan command indexes every detected face in each supported image (`.png`,
 `.jpg`, `.jpeg`, `.bmp`, or `.webp`), searching each target directory
-recursively. It computes a SHA-256 `content_hash` and records a lightweight
+recursively while skipping hidden files/directories and symlinked directories.
+Perceptual hashes honor EXIF orientation, and zero-byte files are reported as
+failures without invoking DeepFace. It computes a SHA-256 `content_hash` and records a lightweight
 perceptual hash when possible. Files with identical content hashes are skipped
 before DeepFace extraction, including copies already present in the index when
 using `--append`. Set `--near-duplicate-threshold` to a small Hamming distance

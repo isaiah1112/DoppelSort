@@ -22,14 +22,16 @@ def _normalize_embedding(embedding: np.ndarray) -> np.ndarray:
 
 
 def _list_candidate_images(target_dir: Path) -> list[Path]:
-    return sorted(
-        (
-            path
-            for path in target_dir.rglob("*")
-            if path.is_file() and path.suffix.lower() in SUPPORTED_IMAGE_SUFFIXES
-        ),
-        key=lambda path: str(path),
-    )
+    candidates: list[Path] = []
+    for root, dirnames, filenames in os.walk(target_dir, followlinks=False):
+        dirnames[:] = sorted(name for name in dirnames if not name.startswith("."))
+        for name in sorted(filenames):
+            if name.startswith("."):
+                continue
+            path = Path(root) / name
+            if path.suffix.lower() in SUPPORTED_IMAGE_SUFFIXES:
+                candidates.append(path)
+    return sorted(candidates, key=lambda path: str(path))
 
 
 def _extract_face_entries(

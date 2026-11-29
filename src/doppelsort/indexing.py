@@ -77,6 +77,11 @@ def _index_target_directory_into_conn(
     pending_face_rows: list[tuple[str, str, bytes, float, int, str | None, str | None, int | None]] = []
     with click.progressbar(prepared, label=f"Indexing {target_dir.name}") as progress:
         for image_path, content_hash, perceptual_hash, file_stat in progress:
+            if file_stat.st_size == 0:
+                stats.failed += 1
+                logger.warning("Skipping empty image file: %s", image_path)
+                continue
+
             existing_image = conn.execute(
                 "SELECT id FROM images WHERE content_hash = ? LIMIT 1",
                 (content_hash,),
