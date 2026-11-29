@@ -39,6 +39,7 @@ doppelsort = "doppelsort.cli:main"
 
 [dependency-groups]
 dev = [
+    "mkdocs-material>=9.8.2",
     "mypy>=2.4.1",
     "pytest>=8.4.0",
     "pytest-cov>=7.1.0",

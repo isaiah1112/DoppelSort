@@ -24,6 +24,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `benchmarks/benchmark_match.py` for synthetic vectorized matching benchmarks.
 - `benchmarks/evaluate_pairs.py` and `doppelsort.evaluation` for accuracy, FAR,
   FRR, and threshold sweeps on labeled image pairs.
+- MkDocs Material documentation site with a GitHub Actions workflow that
+  publishes it to GitHub Pages, plus MkDocs Material in the dev dependencies.
 - `CHANGELOG.md`, pre-commit configuration, and expanded package metadata.
 - Ruff lint/format and mypy checks in CI, plus an 85% coverage gate.
 
