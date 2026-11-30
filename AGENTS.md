@@ -35,7 +35,7 @@ uv run ruff format --check .
 uv run mypy src
 uv run pytest -q
 uv run doppelsort --help
-uv run mkdocs build --strict
+uv run zensical build --clean --strict
 ```
 
 Ruff targets Python 3.12 with a 120-character line length. Mypy checks `src`;
@@ -44,11 +44,12 @@ fails below 85% total coverage (configured in `pyproject.toml`).
 
 Tests are split by concern into `test_db.py`, `test_matching.py`, `test_scan.py`, `test_evaluation.py`, and `test_cli.py`, with shared SQLite and fake-embedding builders in `tests/support.py`. Threshold evaluation lives in `doppelsort/evaluation.py` and `benchmarks/evaluate_pairs.py`; keep the metric definitions tested. Use pytest and Click's `CliRunner` for CLI behavior; use temporary SQLite databases and monkeypatched DeepFace calls (via `doppelsort.embeddings`) so tests do not depend on model downloads or face-recognition inference.
 
-Documentation uses MkDocs Material. Sources live in `docs/` with navigation and
-theme settings in `mkdocs.yml`; preview with `uv run mkdocs serve` and verify with
-`uv run mkdocs build --strict`. The `Docs` workflow deploys the site to GitHub
-Pages on pushes to `main`; keep `.github/workflows/docs.yml`, the Pages settings
-notes in `docs/development.md`, and the README link aligned.
+Documentation uses Zensical with the classic theme variant. Sources live in
+`docs/` with navigation and theme settings in `zensical.toml`; preview with
+`uv run zensical serve` and verify with
+`uv run zensical build --clean --strict`. The `Docs` workflow deploys the site to
+GitHub Pages on pushes to `main`; keep `.github/workflows/docs.yml`, the Pages
+settings notes in `docs/development.md`, and the README link aligned.
 
 ## Conventions
 
@@ -58,4 +59,4 @@ notes in `docs/development.md`, and the README link aligned.
 - Package metadata declares the MIT license from `LICENSE`, a 3.12-only Python requirement, and project URLs; keep it consistent with the repository remote and release notes.
 - Preserve SQLite compatibility with existing index files when changing schemas or queries.
 - Keep command options, defaults, and output aligned with the docs site, README, and Click help.
-- Keep documentation pages in `docs/` and update `mkdocs.yml` navigation when adding a page.
+- Keep documentation pages in `docs/` and update `zensical.toml` navigation when adding a page.

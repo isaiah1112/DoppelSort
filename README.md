@@ -59,11 +59,11 @@ uv run ruff check .
 uv run ruff format --check .
 uv run mypy src
 uv run pytest -q
-uv run mkdocs build --strict
+uv run zensical build --clean --strict
 ```
 
 Pytest enforces a minimum of 85% total coverage. Preview the documentation site
-with `uv run mkdocs serve`. See the [development guide](https://isaiah1112.github.io/DoppelSort/development/)
+with `uv run zensical serve`. See the [development guide](https://isaiah1112.github.io/DoppelSort/development/)
 for the release process, branch rules, and documentation deployment.
 
 ## License
