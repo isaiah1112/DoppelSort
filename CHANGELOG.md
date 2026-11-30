@@ -5,6 +5,13 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.1](https://github.com/isaiah1112/DoppelSort/compare/v0.2.0...v0.2.1) (2026-11-30)
+
+
+### Documentation
+
+* migrate documentation site to Zensical ([#9](https://github.com/isaiah1112/DoppelSort/issues/9)) ([b5f9a44](https://github.com/isaiah1112/DoppelSort/commit/b5f9a442e7eb79317beb08b50f46e7bf9bb968f0))
+
 ## [0.2.0]
 
 ### Added
