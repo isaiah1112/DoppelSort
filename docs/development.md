@@ -7,8 +7,8 @@ uv sync --dev
 pre-commit install
 ```
 
-The environment includes Ruff, mypy, pytest with coverage, and MkDocs Material.
-Do not install DeepFace or TensorFlow separately.
+The environment includes Ruff, mypy, pytest with coverage, and Zensical. Do not
+install DeepFace or TensorFlow separately.
 
 ## Checks
 
@@ -37,24 +37,24 @@ through `doppelsort.embeddings` so module-level lookups in `indexing.py` and
 Preview the site locally:
 
 ```bash
-uv run mkdocs serve
+uv run zensical serve
 ```
 
 Build it exactly as CI does, treating warnings as errors:
 
 ```bash
-uv run mkdocs build --strict
+uv run zensical build --clean --strict
 ```
 
 Documentation sources live in `docs/`, with navigation and theme settings in
-`mkdocs.yml`. Update the relevant page when CLI options, defaults, output, or
+`zensical.toml`. Update the relevant page when CLI options, defaults, output, or
 schema behavior change. Release Please generates `CHANGELOG.md` from
 Conventional Commit PR titles, so do not hand-edit release sections.
 
 ## Publishing docs
 
-The `Docs` GitHub Actions workflow builds the site and deploys it to GitHub
-Pages on every push to `main`. It enables Pages with **GitHub Actions** as the
+The `Docs` GitHub Actions workflow builds the site with Zensical and deploys it
+to GitHub Pages on every push to `main`. It enables Pages with **GitHub Actions** as the
 source on its first run. If organization policy blocks that, set **Pages > Build
 and deployment > Source** to **GitHub Actions** manually. The published site is
 <https://isaiah1112.github.io/DoppelSort/>.

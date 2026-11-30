@@ -6,7 +6,7 @@ on:
       - main
     paths:
       - "docs/**"
-      - "mkdocs.yml"
+      - "zensical.toml"
       - "README.md"
       - ".github/workflows/docs.yml"
   workflow_dispatch:
@@ -33,7 +33,7 @@ jobs:
           cache-dependency-glob: uv.lock
       - run: uv python install 3.12
       - run: uv sync --locked --dev
-      - run: uv run mkdocs build --strict
+      - run: uv run zensical build --clean --strict
       - uses: actions/configure-pages@v5
         with:
           enablement: true

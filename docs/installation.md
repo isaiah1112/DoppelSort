@@ -39,5 +39,5 @@ is expected on CPU-only machines and does not prevent DoppelSort from running.
 
 ## Development dependencies
 
-`uv sync --dev` also installs Ruff, mypy, pytest with coverage, and MkDocs
-Material for the documentation site.
+`uv sync --dev` also installs Ruff, mypy, pytest with coverage, and Zensical
+for the documentation site.
