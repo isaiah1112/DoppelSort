@@ -189,7 +189,7 @@ wheels = [
 
 [[package]]
 name = "deepface"
-version = "0.0.103"
+version = "0.0.105"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "gdown" },
@@ -201,9 +201,9 @@ dependencies = [
     { name = "retina-face" },
     { name = "tqdm" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/ca/95/130add07c12d7aff6259b624784204e7a9be472ca629bc5501bc57e36c54/deepface-0.0.103.tar.gz", hash = "sha256:c9062fb26cf96ebf9b6e9b77f81df348ba287cb7069d2edff6b8342caf465b7b", size = 197538, upload-time = "2026-10-20T16:06:37.316Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/26/46/830c56d93a8f63df4958ea758dde89921f4851010bdb2770cf283a75c4a0/deepface-0.0.105.tar.gz", hash = "sha256:8c41494ffa8b5f458418cb085df287b627a637b1eea0d4631495f07a72267c45", size = 209420, upload-time = "2026-11-12T12:47:59.987Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/9d/9e/95e06e9d36960a21e1cd2d6259dcd8a9248309704ede68192f4147681e97/deepface-0.0.103-py3-none-any.whl", hash = "sha256:9f56eceb3c564fe0ac4a69911cd7b489bde8a8f591061b382c55b807e03f0e1a", size = 289801, upload-time = "2026-10-20T16:06:35.863Z" },
+    { url = "https://files.pythonhosted.org/packages/49/ee/16b451803ad7743d5fa44bb767e60df1b97f6f551fe99d93c4e09626f794/deepface-0.0.105-py3-none-any.whl", hash = "sha256:8be2073be95b7c021796d39ba415f809378307c43bcc85aa144f30d67123c35d", size = 306995, upload-time = "2026-11-12T12:47:58.563Z" },
 ]
 
 [[package]]
