@@ -5,6 +5,13 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.2](https://github.com/isaiah1112/DoppelSort/compare/v0.2.1...v0.2.2) (2026-12-04)
+
+
+### Dependencies
+
+* bump deepface from 0.0.103 to 0.0.105 ([#11](https://github.com/isaiah1112/DoppelSort/issues/11)) ([928cce1](https://github.com/isaiah1112/DoppelSort/commit/928cce19ddc758191a1e760da7beb65817bf3e9e))
+
 ## [0.2.1](https://github.com/isaiah1112/DoppelSort/compare/v0.2.0...v0.2.1) (2026-11-30)
 
 
