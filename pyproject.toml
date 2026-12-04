@@ -1,6 +1,6 @@
 [project]
 name = "doppelsort"
-version = "0.2.1"
+version = "0.2.2"
 description = "A python CLI for matching an image to others to find a \"doppelgänger\""
 readme = "README.md"
 authors = [
