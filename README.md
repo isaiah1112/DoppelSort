@@ -11,6 +11,8 @@ build a reusable face index.
 
 **Documentation:** <https://isaiah1112.github.io/DoppelSort/>
 
+[![Architecture diagram](https://gitdiagram.com/diagram-badge.svg)](https://gitdiagram.com/isaiah1112/doppelsort?utm_source=readme&utm_medium=badge)
+
 ## Features
 
 - Recursive portrait scanning with exact and optional near-duplicate skipping.
