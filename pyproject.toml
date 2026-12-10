@@ -23,7 +23,7 @@ dependencies = [
     "deepface>=0.0.93",
     "mtcnn>=1.0.0",
     "pillow>=10.4.0",
-    "tensorflow==2.19.1",
+    "tensorflow==2.22.0",
     "tensorflow-metal==1.2.0; sys_platform == 'darwin' and platform_machine == 'arm64'",
     "tf-keras>=2.16.0",
 ]
