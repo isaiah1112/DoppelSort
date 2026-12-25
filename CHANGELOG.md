@@ -5,6 +5,13 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.5](https://github.com/isaiah1112/DoppelSort/compare/v0.2.4...v0.2.5) (2026-12-25)
+
+
+### Dependencies
+
+* update uv-build requirement from &lt;0.14.0,&gt;=0.12.16 to &gt;=0.12.16,&lt;0.15.0 ([#26](https://github.com/isaiah1112/DoppelSort/issues/26)) ([409ec87](https://github.com/isaiah1112/DoppelSort/commit/409ec873ee1ce0a4132319d7d07422cc83976fc6))
+
 ## [0.2.4](https://github.com/isaiah1112/DoppelSort/compare/v0.2.3...v0.2.4) (2026-12-10)
 
 
