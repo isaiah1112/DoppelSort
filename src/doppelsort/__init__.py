@@ -5,7 +5,7 @@ from importlib.metadata import PackageNotFoundError, version
 try:
     __version__ = version("doppelsort")
 except PackageNotFoundError:  # pragma: no cover - fallback used before installation
-    __version__ = "0.2.4"
+    __version__ = "0.2.5"
 
 
 def main(*args, **kwargs):
